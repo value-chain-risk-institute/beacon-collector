@@ -61,7 +61,7 @@ python score.py out-ingest/package.json        # only if you used --crosswalk; s
 ## Without review
 
 `python ingestmode.py collect ...` (same options) seals every proposal unconfirmed, as v0.1
-did. Useful to see what the matcher finds; not rating-grade.
+did. Useful to see what the matcher finds; not examination-grade.
 
 ## What gets sealed
 

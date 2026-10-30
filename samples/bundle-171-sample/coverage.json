@@ -31,7 +31,7 @@
  },
  "not_this": [
   "Not an assessment. Not an SPRS score. Not a determination that any requirement is implemented.",
-  "No score is assigned by the collector; leveling and any verified rating are separate and independent."
+  "No score is assigned by the collector; any leveling or examination is separate and independent, by a scorer or examiner the organisation chooses."
  ],
  "classes": {
   "observed": "Observed: collected from the system of record or a scanner (800-171A method: Test)",

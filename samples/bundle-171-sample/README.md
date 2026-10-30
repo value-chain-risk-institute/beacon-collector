@@ -4,4 +4,4 @@ Contents: `package.json` (the sealed evidence package; `blobs/` if raw tool outp
 
 Verify the seal before trusting anything here: `python3 collector.py verify package.json` (or `beaconlib.verify_package`). A tampered package fails closed.
 
-This bundle shows where sealed evidence speaks to each requirement and the class of that evidence. Not an assessment. Not an SPRS score. Not a determination that any requirement is implemented. No score is assigned by the collector; leveling and any verified rating are separate and independent.
+This bundle shows where sealed evidence speaks to each requirement and the class of that evidence. Not an assessment. Not an SPRS score. Not a determination that any requirement is implemented. No score is assigned by the collector; any leveling or examination is separate and independent, by a scorer or examiner the organisation chooses.

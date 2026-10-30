@@ -115,7 +115,7 @@ Downstream (open scorer or CRC) reads `observation` per subcriterion, applies th
 
 **Threat Joshua named:** if the enrollment seed is exchanged over non-PQC, harvest-now-decrypt-later exposes it. **Resolution: out-of-band seed.** The seed never traverses a harvestable channel.
 
-**Lifecycle:** download collector → **enroll** (paste one-time token from VCRI portal, shown in the authenticated web UI — eyeball-to-keyboard, like a Tailscale/Wazuh/GitHub-runner key) → collector opens a hybrid-PQC channel (X25519 + ML-KEM/Kyber, FIPS 203) and receives a long-term collector identity key → **collect** (scanner/export/document, one or many boxes) → **seal** (SHA-256 + sign) → **PQC-encrypt** (hybrid; AES-256-GCM payload) → **send** (VCRI escrow, or org keeps + self-scores; org-controlled, never forced phone-home).
+**Lifecycle:** download collector → **enroll** (paste one-time token from the registry that will check signatures, shown in its authenticated web UI: eyeball-to-keyboard, like a Tailscale/Wazuh/GitHub-runner key) → collector opens a hybrid-PQC channel (X25519 + ML-KEM/Kyber, FIPS 203) and receives a long-term collector identity key → **collect** (scanner/export/document, one or many boxes) → **seal** (SHA-256 + sign) → **PQC-encrypt** (hybrid; AES-256-GCM payload) → **keep and self-score** (the default; evidence stays on the org's machines) → optional **share** (encrypted to a recipient the org chooses; org-initiated, never forced phone-home; VCRI never holds the evidence).
 
 **Trust math (complete):**
 - hash seal = anti-EDIT (proven in spike 0)

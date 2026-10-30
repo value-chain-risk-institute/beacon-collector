@@ -2,12 +2,12 @@
 
 An open-source, self-hosted tool an organization runs against **its own** systems to
 **collect, collate, package, seal, and send** security-posture evidence. It **never scores**.
-The output is a tamper-evident `vcri.beacon.evidence-package/v0` that the org owns: keep it
-and self-score with the open scorer, or send it to VCRI escrow where Cairn Risk Co. produces
-the verified rating.
+The output is a tamper-evident `vcri.beacon.evidence-package/v0` that the org owns: it stays on
+the org's own machines. Self-score it with the open scorer, and share it only if and with whom
+the org chooses. VCRI never holds your evidence.
 
 The collector is VCRI's open adoption layer. The schema is VCRI's open standard (CC-BY).
-Scoring is a separate layer (the open self-scorer, or CRC's verified rating). The collector
+Scoring is a separate layer (the open self-scorer, or an examiner the org chooses). The collector
 itself makes no judgment: it computes only freshness and completeness. See `SPEC.md` for the
 eight locked invariants and the version roadmap.
 
@@ -88,7 +88,9 @@ python score.py out/acme/package.json             # the free-tier score, work sh
 Every `collect` seals and anchors at write time. Nothing is sent anywhere. To make it a
 series, put the same three commands in `deploy/beacon-schedule.example.json` and install
 one of the `deploy/` timers; `scheduled.py verify` then checks every seal, chain link and
-anchor in the history. Sending to VCRI escrow (`send.py`) is the part not yet finished.
+anchor in the history. Sharing is optional and org-initiated: `send.py` (work in
+progress) encrypts a sealed package to the public key of a recipient the org chooses and
+writes an envelope file. Nothing is sent to VCRI unless you choose to send it.
 
 ## Anchoring (what "sealed and anchored" means, as of 2026-09-12)
 
@@ -157,7 +159,7 @@ does not need:
 `collector.py` scanner mode (Trivy) · `docs.py` document mode (SOC 2 / pen-test ingest) ·
 `exportmode.py` export mode (IdP) · `enroll.py` Ed25519 identity + signing · `merge.py`
 multi-box aggregation · `beaconlib.py` shared seal/sign/verify · `report.py` local report ·
-`securityonion.py` Security Onion / Wazuh adapter (WIP) · `send.py` send layer (PQC channel WIP) · `anchors.py` + `anchor.py` timestamp/OTS/Rekor anchoring and offline verify · `scheduled.py` scheduled mode (series, chain, upgrade) · `score.py` free reference scorer (+ `scorer-evidence-map-v0.json`, `rubrics/`). Adapters (2026-09-30, `ADAPTER-ROADMAP.md`): `sbommode.py` SBOM · `scorecardmode.py` OpenSSF Scorecard · `outsidein.py` SPF/DMARC/TLS for your own domain · `exportcsv.py` Entra, Google Workspace, KnowBe4-style, AWS IAM CSV exports · `oscalmode.py` OSCAL JSON · `adapterkit.py` shared plumbing.
+`securityonion.py` Security Onion / Wazuh adapter (WIP) · `send.py` optional encryption of a package to a recipient the org chooses (WIP) · `anchors.py` + `anchor.py` timestamp/OTS/Rekor anchoring and offline verify · `scheduled.py` scheduled mode (series, chain, upgrade) · `score.py` free reference scorer (+ `scorer-evidence-map-v0.json`, `rubrics/`). Adapters (2026-09-30, `ADAPTER-ROADMAP.md`): `sbommode.py` SBOM · `scorecardmode.py` OpenSSF Scorecard · `outsidein.py` SPF/DMARC/TLS for your own domain · `exportcsv.py` Entra, Google Workspace, KnowBe4-style, AWS IAM CSV exports · `oscalmode.py` OSCAL JSON · `adapterkit.py` shared plumbing.
 
 `SPEC.md` product spec + invariants · `EVIDENCE-SCHEMA-and-source-map-v0.1.md` data spec ·
 `JAWNCON-MVP-PLAN.md` the deployment plan.

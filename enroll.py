@@ -6,7 +6,7 @@ Proves IDENTITY (the 0.3 milestone). A collector enrolls ONCE, producing:
   - an Ed25519 identity keypair (the collector's long-term signing key)
   - a private key ENCRYPTED AT REST (scrypt-derived key + Fernet/AES128-CBC+HMAC)
   - an enrollment record binding collector_id -> public key, carrying the
-    out-of-band token the operator pasted from the VCRI portal
+    out-of-band token the operator pasted from the enrollment registry
 
 Design decisions recorded here (Cairn, 2026-07-29, self-set per "cairn: decide";
 the 0.3 open item "signing-key custody" is answered with a defensible default,
@@ -108,7 +108,7 @@ def init(args):
         "public_key_ed25519_b64": pub_b64,
         "key_fingerprint": fingerprint,
         "enrollment_token": args.token,          # OOB, operator-pasted
-        "token_note": "out-of-band from VCRI portal; registry-side match is the anti-forge check",
+        "token_note": "out-of-band from the enrollment registry; registry-side match is the anti-forge check",
         "enrolled_utc": utcnow(),
         "registry_endpoint": "STUB-local; real endpoint = VCRI enrollment service (0.3 server work)",
     }

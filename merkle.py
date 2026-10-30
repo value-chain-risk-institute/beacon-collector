@@ -18,7 +18,7 @@ a decoration:
   * Odd nodes are PROMOTED to the next level, not duplicated. Duplicating the last
     node is the Bitcoin construction and carries CVE-2012-2459, where two distinct
     trees share a root.
-  * Escrow headroom: a leaf commits to the ITEM, and the item references its raw
+  * Encryption headroom: a leaf commits to the ITEM, and the item references its raw
     artifact by `artifact_ref` / `source.raw_sha256`, which is the hash of the
     PLAINTEXT artifact. Encrypting blobs at rest therefore changes no leaf and
     invalidates no proof. Per-item encryption can be added later without reissuing

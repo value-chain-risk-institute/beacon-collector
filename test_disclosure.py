@@ -202,7 +202,7 @@ for fn in os.listdir(tmp):
     os.remove(os.path.join(tmp, fn))
 os.rmdir(tmp)
 
-print("\nescrow headroom")
+print("\nencryption headroom")
 check("leaves commit to items, not to blob bytes",
       merkle.merkle_root([i["item_sha256"] for i in pkg["items"]]) == pkg["seal"]["merkle_root"])
 check("artifact_ref names the plaintext hash, so encrypting blobs later changes no leaf",

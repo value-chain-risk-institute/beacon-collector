@@ -55,7 +55,7 @@ One local page the Collector opens when there are mappings to confirm: a list of
 
 1. Frameworks first, as OSCAL on VCRI: CIS v8.1, NIST CSF 2.0, HIPAA / HHS HICP, EU CRA. (CIS v8.1 and NIST CSF 2.0 have official OSCAL; HICP and EU CRA we author as OSCAL catalogs.)
 2. Matching: the open VCRI Collector is local-only (nothing about a policy document leaves the box). The paid CRC path may add cloud inference for higher-quality matching on authorized documents. So the matcher is pluggable: a local backend by default, a cloud backend only in the CRC build.
-3. Review: the open VCRI Collector is single-reviewer confirm. CRC adds the richer options (second reviewer co-sign, reviewer roles) for rating-grade packages.
+3. Review: the open VCRI Collector is single-reviewer confirm. CRC adds the richer options (second reviewer co-sign, reviewer roles) for examination-grade packages.
 
 ### The VCRI / CRC split this creates
 
@@ -63,6 +63,6 @@ One local page the Collector opens when there are mappings to confirm: a list of
 |---|---|---|
 | Matching | local-only backend | may use cloud inference |
 | Review / confirm | single reviewer | co-sign, reviewer roles |
-| Output | sealed evidence package you own | independently re-verified rating |
+| Output | sealed evidence package you own | an examination of that same package, at the org's request |
 
-The open Collector stays simple and private; CRC's compute and rigor are the paid differentiators. Same evidence-package format throughout.
+The open Collector stays simple and private; CRC's compute and rigor are the paid differentiators. CRC sells an examination, not a rating: nobody pays for a rating, and verifying a package is free and mechanical for anyone. Same evidence-package format throughout, and the evidence stays on the org's machines.
