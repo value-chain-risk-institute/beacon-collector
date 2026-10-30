@@ -127,7 +127,7 @@ Downstream (open scorer or CRC) reads `observation` per subcriterion, applies th
 1. Collector ↔ VCRI — the enrollment seed, one per collector instance.
 2. Collector ↔ each target box — separate per-target access (SSH/API creds, or a Wazuh-style sub-agent enrolled to the collector). Multi-box: record which box each evidence item came from (provenance per item).
 
-**Build rules:** never roll our own crypto — use vetted liboqs (hybrid). PQC is a hardening block AFTER the Trivy adapter, not spike 0. Enrollment server is a small VCRI-side service (token issue + collector registry). Collector stays open-source; the enrollment/registry + scoring/Greeks are the VCRI/CRC side.
+**Build rules:** never roll our own crypto — use vetted liboqs (hybrid). PQC is a hardening block AFTER the Trivy adapter, not spike 0. Enrollment server: a small service for token issue + collector registry. ROADMAP-DISCUSSION (2026-10-29): who hosts the collector identity registry, and whether VCRI should, is open; it would hold collector identity keys, never evidence. Collector stays open-source; the enrollment/registry + scoring/Greeks are the VCRI/CRC side.
 
 ## Next
 1. Nail the `evidence-package/v0` schema (this doc's JSON) as the CC-BY spec — it's what Doug builds against and what the scorer/CRC consume.

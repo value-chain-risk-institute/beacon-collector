@@ -20,8 +20,8 @@ revisitable, not left blocking):
   0.3 blocker. Encryption is a vetted library (cryptography), never hand-rolled.
 
   ENROLLMENT TOKEN v0.3 = out-of-band string (operator pastes the portal-shown
-  token). Here the "VCRI registry" is a local JSON stub; the real registry is the
-  small VCRI-side service in the 0.3 server work. The OOB property (seed never
+  token). Here the registry is a local JSON stub; the real registry is the 0.3
+  server work. ROADMAP-DISCUSSION (2026-10-29): who hosts the collector identity registry, and whether VCRI should, is open; it would hold collector identity keys, never evidence. The OOB property (seed never
   crosses a harvestable channel) is preserved: the token is an input, not fetched.
 
 Never rolls its own crypto. Ed25519 + scrypt + Fernet are all from `cryptography`.
@@ -110,12 +110,12 @@ def init(args):
         "enrollment_token": args.token,          # OOB, operator-pasted
         "token_note": "out-of-band from the enrollment registry; registry-side match is the anti-forge check",
         "enrolled_utc": utcnow(),
-        "registry_endpoint": "STUB-local; real endpoint = VCRI enrollment service (0.3 server work)",
+        "registry_endpoint": "STUB-local; real endpoint = enrollment service (0.3 server work; host is ROADMAP-DISCUSSION)",
     }
     with open(rec_path, "w") as f:
         json.dump(record, f, indent=2)
 
-    # Local registry stub: what the VCRI side would store to later verify packages.
+    # Local registry stub: what a registry would store to later verify packages (host: ROADMAP-DISCUSSION).
     reg_dir = os.path.join(home, "registry-stub")
     os.makedirs(reg_dir, exist_ok=True)
     with open(os.path.join(reg_dir, collector_id + ".json"), "w") as f:
