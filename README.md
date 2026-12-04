@@ -92,6 +92,48 @@ anchor in the history. Sharing is optional and org-initiated: `send.py` (work in
 progress) encrypts a sealed package to the public key of a recipient the org chooses and
 writes an envelope file. Nothing is sent to VCRI unless you choose to send it.
 
+## Post-quantum readiness (pqc.py)
+
+A cryptography inventory is four lenses reconciled into one record: what is negotiated
+on the network, what is possible on hosts and in code, what keys and certificates exist,
+and what third parties hold that you cannot see. No single tool covers all four.
+`pqc.py` seals the first three from data an organization already has, and every package
+says the fourth is not covered.
+
+```bash
+python pqc.py collect --subject "Acme" --sign --out-dir out/pqc \
+  --tls-log ssl.log \
+  --x509-log x509.log \
+  --wazuh-packages wazuh-packages.json \
+  --cbom app.cbom.json
+```
+
+Use any combination of inputs:
+
+- `--tls-log`: Zeek `ssl.log`, as TSV or JSON lines, from Security Onion or any Zeek
+  sensor, or an Elastic export of the same records. Zeek's `curve` field holds the key
+  exchange group the server chose. The package counts sessions that used a post-quantum
+  hybrid such as X25519MLKEM768 against classical-only ones, which are open to "harvest
+  now, decrypt later". Older Zeek writes the hybrid groups as `unknown-4588` and similar;
+  those are mapped.
+- `--x509-log`: Zeek `x509.log`. It gives certificate key types and sizes, quantum-vulnerable
+  keys, RSA under 2048 bits, and MD5 or SHA-1 signatures.
+- `--wazuh-packages`: the Wazuh syscollector package inventory, as an API response, an
+  indexer search response, or JSON lines. Per host, it reports whether OpenSSL is 3.5 or
+  later (X25519MLKEM768 by default) and whether OpenSSH is 9.0 or later (hybrid
+  post-quantum key exchange by default; ML-KEM from 10.0). This shows what is possible,
+  not what is used.
+- `--cbom`: any CycloneDX 1.6 CBOM. For code, servers, network devices and cloud key
+  stores, we recommend [Crypto-BOM](https://github.com/garyrimar/Crypto-BOM) by Gary
+  Rimar, which marks every algorithm with its NIST quantum security level.
+
+Minimised like `aiusage.py`: client addresses and external destinations are never stored.
+Internal servers (RFC 1918, carrier-grade NAT, IPv6 ULA) that negotiated only classical
+key exchange are listed, up to 25, because they are the organization's own systems to fix.
+Raw inputs are referenced by SHA-256 and kept by the organization, not the package.
+It never rates. The reference scorer reports `pqc:crypto-observed` as evidence with no
+home in the rubric yet.
+
 ## Anchoring (what "sealed and anchored" means, as of 2026-09-12)
 
 Every org mode (scanner, document, export, merge) anchors the package it just sealed
@@ -159,7 +201,7 @@ does not need:
 `collector.py` scanner mode (Trivy) · `docs.py` document mode (SOC 2 / pen-test ingest) ·
 `exportmode.py` export mode (IdP) · `enroll.py` Ed25519 identity + signing · `merge.py`
 multi-box aggregation · `beaconlib.py` shared seal/sign/verify · `report.py` local report ·
-`securityonion.py` Security Onion / Wazuh adapter (WIP) · `send.py` optional encryption of a package to a recipient the org chooses (WIP) · `anchors.py` + `anchor.py` timestamp/OTS/Rekor anchoring and offline verify · `scheduled.py` scheduled mode (series, chain, upgrade) · `score.py` free reference scorer (+ `scorer-evidence-map-v0.json`, `rubrics/`). Adapters (2026-09-30, `ADAPTER-ROADMAP.md`): `sbommode.py` SBOM · `scorecardmode.py` OpenSSF Scorecard · `outsidein.py` SPF/DMARC/TLS for your own domain · `exportcsv.py` Entra, Google Workspace, KnowBe4-style, AWS IAM CSV exports · `oscalmode.py` OSCAL JSON · `adapterkit.py` shared plumbing.
+`securityonion.py` Security Onion / Wazuh adapter (WIP) · `pqc.py` post-quantum readiness from Zeek TLS and x509 logs, Wazuh package inventory and CBOMs · `send.py` optional encryption of a package to a recipient the org chooses (WIP) · `anchors.py` + `anchor.py` timestamp/OTS/Rekor anchoring and offline verify · `scheduled.py` scheduled mode (series, chain, upgrade) · `score.py` free reference scorer (+ `scorer-evidence-map-v0.json`, `rubrics/`). Adapters (2026-09-30, `ADAPTER-ROADMAP.md`): `sbommode.py` SBOM · `scorecardmode.py` OpenSSF Scorecard · `outsidein.py` SPF/DMARC/TLS for your own domain · `exportcsv.py` Entra, Google Workspace, KnowBe4-style, AWS IAM CSV exports · `oscalmode.py` OSCAL JSON · `adapterkit.py` shared plumbing.
 
 `SPEC.md` product spec + invariants · `EVIDENCE-SCHEMA-and-source-map-v0.1.md` data spec ·
 `JAWNCON-MVP-PLAN.md` the deployment plan.

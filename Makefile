@@ -14,6 +14,7 @@ test: compile
 	$(PY) test_scheduled.py
 	$(PY) test_adapters.py
 	$(PY) test_ingest.py
+	$(PY) test_pqc.py
 
 build:
 	docker build -t beacon-collector:dogfood .
