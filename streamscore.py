@@ -471,8 +471,13 @@ def score_series(frames, emap, targets=None, responses=None, now=None):
                     continue
                 obs = it.get("observation", {})
                 w = get_path(obs, m["window_path"]) if m.get("window_path") else None
+                v = get_path(obs, m["path"])
+                if m.get("count") and isinstance(v, (list, tuple)):
+                    v = len(v)  # e.g. the accounts without MFA: the metric is how many
+                if v is None and m.get("absent_is_zero_when") and get_path(obs, m["absent_is_zero_when"]):
+                    v = 0  # scanners omit a severity they found none of
                 pts.append({"seq": f["sequence"], "t": f["collected"], "prov": provenance_key(it, f),
-                            "value": get_path(obs, m["path"]),
+                            "value": v,
                             "scope": get_path(obs, m["scope_path"]) if m.get("scope_path") else None,
                             "win_first": parse_t((w or {}).get("first")) if w else None,
                             "win_last": parse_t((w or {}).get("last")) if w else None})

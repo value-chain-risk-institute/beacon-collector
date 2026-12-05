@@ -66,6 +66,20 @@ def item_class(item, emap):
 
 
 def apply_rule(rule, observation, emap):
+    """Return (level or None, explanation). A rule may carry "ceilings": conditions
+    that hold the level down whatever else is true (deprecated crypto still in use
+    caps crypto-agility at 2, because the level 3 anchor requires those migrations
+    tracked to completion)."""
+    level, why = _apply_rule(rule, observation, emap)
+    for c in rule.get("ceilings", []):
+        v = get_path(observation, c["path"])
+        if level is not None and isinstance(v, (int, float)) and v > c.get("gt", 0) and level > c["max_level"]:
+            why += " | held at %d: %s=%s (%s)" % (c["max_level"], c["path"], v, c.get("why", "ceiling"))
+            level = c["max_level"]
+    return level, why
+
+
+def _apply_rule(rule, observation, emap):
     """Return (level or None, explanation)."""
     t = rule.get("type")
     if t == "attested_present":
@@ -194,42 +208,47 @@ def score_package(pkg, rubrics, emap, streams=None):
                                               if m.get("candidate_rubric_keys") else "")
             gaps.append(gap)
             continue
-        if spec.get("rubric") is None:
+        # A slot can feed more than one subcriterion ("homes"): post-quantum evidence
+        # speaks to in-transit protection AND to crypto-agility. Each home has its own
+        # rule; class caps and series support apply to each the same way.
+        homes = spec.get("homes") or ([spec] if spec.get("rubric") is not None else [])
+        if not homes:
             gaps.append({"slot": slot, "reason": spec.get("gap", "no rubric home")})
             continue
-        cls = item_class(item, emap)
-        cap = caps.get(cls, 0)
-        rule = spec["rule"]
-        obs = item.get("observation", {})
-        if cls == "attested" and get_path(obs, "attested.present") is not None:
-            # An attestation is an attestation whatever the slot's observed-evidence
-            # rule expects: a SOC 2 saying "MFA enforced" scores as attested (cap 2)
-            # on the MFA subcriterion; it does not become unscorable because the
-            # slot's rule wants a coverage fraction that a document never carries.
-            rule = {"type": "attested_present"}
-        elif cls == "stated" and get_path(obs, "stated.present") is not None:
-            # Same reasoning for a policy statement: a confirmed excerpt saying "MFA is
-            # required" is stated evidence (cap 1) on the MFA subcriterion, whatever
-            # the slot's observed-evidence rule expects.
-            rule = {"type": "stated_present"}
-        raw, why = apply_rule(rule, obs, emap)
-        series_note = None
-        if cls in series_caps and series_caps[cls] > cap:
-            ok, swhy = support.get(slot, (False, None))
-            if ok:
-                cap = series_caps[cls]
-                series_note = swhy
-            elif raw is not None and raw > cap:
-                why += " | " + emap.get("snapshot_cap_explanation", "capped: level 4 needs a series") + \
-                       (" (%s)" % swhy if swhy else "")
-        elif cls in series_caps and slot in support:
-            series_note = support[slot][1]
-        level = None if raw is None else min(raw, cap)
-        rec = {"slot": slot, "class": cls, "cap": cap, "raw_level": raw, "level": level,
-               "why": why, "mode": item.get("mode"), "collected_utc": item.get("collected_utc"),
-               "item_sha256": item.get("item_sha256"), "series": series_note}
-        k = (spec["rubric"], spec["key"])
-        candidates.setdefault(k, []).append(rec)
+        for home in homes:
+            cls = item_class(item, emap)
+            cap = caps.get(cls, 0)
+            rule = home["rule"]
+            obs = item.get("observation", {})
+            if cls == "attested" and get_path(obs, "attested.present") is not None:
+                # An attestation is an attestation whatever the slot's observed-evidence
+                # rule expects: a SOC 2 saying "MFA enforced" scores as attested (cap 2)
+                # on the MFA subcriterion; it does not become unscorable because the
+                # slot's rule wants a coverage fraction that a document never carries.
+                rule = {"type": "attested_present"}
+            elif cls == "stated" and get_path(obs, "stated.present") is not None:
+                # Same reasoning for a policy statement: a confirmed excerpt saying "MFA is
+                # required" is stated evidence (cap 1) on the MFA subcriterion, whatever
+                # the slot's observed-evidence rule expects.
+                rule = {"type": "stated_present"}
+            raw, why = apply_rule(rule, obs, emap)
+            series_note = None
+            if cls in series_caps and series_caps[cls] > cap:
+                ok, swhy = support.get(slot, (False, None))
+                if ok:
+                    cap = series_caps[cls]
+                    series_note = swhy
+                elif raw is not None and raw > cap:
+                    why += " | " + emap.get("snapshot_cap_explanation", "capped: level 4 needs a series") + \
+                           (" (%s)" % swhy if swhy else "")
+            elif cls in series_caps and slot in support:
+                series_note = support[slot][1]
+            level = None if raw is None else min(raw, cap)
+            rec = {"slot": slot, "class": cls, "cap": cap, "raw_level": raw, "level": level,
+                   "why": why, "mode": item.get("mode"), "collected_utc": item.get("collected_utc"),
+                   "item_sha256": item.get("item_sha256"), "series": series_note}
+            k = (home["rubric"], home["key"])
+            candidates.setdefault(k, []).append(rec)
     contradictions = []
     for k, recs in candidates.items():
         scored = [r for r in recs if r["level"] is not None]

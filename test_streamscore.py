@@ -45,7 +45,7 @@ def obs(legacy=0, weak=0, classical=40, seen=100, t=None, hours=168, box="so-1")
     first = t - datetime.timedelta(hours=hours)
     return {"pqc_readiness": {
         "present": True,
-        "tls_key_exchange": {"by_class": {"classical_rsa_no_fs": legacy},
+        "tls_key_exchange": {"by_class": {"classical_rsa_no_fs": legacy}, "deprecated_sessions": legacy,
                              "internal_servers_classical_only": classical,
                              "internal_servers_seen": seen,
                              "window": {"first": first.isoformat(), "last": t.isoformat()}},
@@ -114,7 +114,7 @@ def main():
         r = run(job, PLAN)
         s = r["slots"][SLOT]
         check("clean series: chain intact", r["chain"]["ok"])
-        check("clean series: hold_zero held", s["metrics"]["legacy_tls_key_transport"]["status"] == "held at zero")
+        check("clean series: hold_zero held", s["metrics"]["deprecated_tls_sessions"]["status"] == "held at zero")
         m = s["metrics"]["classical_only_internal_servers"]
         check("clean series: migrate improving and on plan",
               m["direction"] == "improving" and m["plan"]["latest"]["on_plan"])
@@ -237,24 +237,24 @@ def main():
         m = r["slots"][SLOT]["metrics"]["certs_signed_md5_or_sha1"]
         check("missed week: chain intact but cadence gap reported",
               r["chain"]["ok"] and any(g["kind"] == "cadence" for g in m["gaps"]) and not m["supports_level_4"])
-        mt = r["slots"][SLOT]["metrics"]["legacy_tls_key_transport"]
+        mt = r["slots"][SLOT]["metrics"]["deprecated_tls_sessions"]
         check("missed week: log window gap reported for TLS", any(g["kind"] == "window" for g in mt["gaps"]))
 
         fr = [(obs(t=t, hours=24, classical=40 - 3 * i), t) for i, (_, t) in enumerate(weekly(14))]
         job = make_series(os.path.join(tmp, "j"), fr)
-        mt = run(job, PLAN)["slots"][SLOT]["metrics"]["legacy_tls_key_transport"]
+        mt = run(job, PLAN)["slots"][SLOT]["metrics"]["deprecated_tls_sessions"]
         check("weekly frames covering one day of logs each: window gaps", len(mt["gaps"]) == 13)
 
         job = make_series(os.path.join(tmp, "k"), weekly(14, classical=lambda i: 40 - 3 * i))
         last = T0 + datetime.timedelta(days=7 * 13)
         s = run(job, PLAN, now=last + datetime.timedelta(days=30))["slots"][SLOT]
         check("30 days since the last frame: stale, nothing supported",
-              s["metrics"]["legacy_tls_key_transport"]["stale"] and s["supports_level_4"] is False)
+              s["metrics"]["deprecated_tls_sessions"]["stale"] and s["supports_level_4"] is False)
 
         # ---- the same week of logs re-sealed every week
         frozen = T0
         fr = [(obs(t=frozen, classical=40 - 3 * i), t) for i, (_, t) in enumerate(weekly(14))]
-        mt = run(make_series(os.path.join(tmp, "k2"), fr), PLAN)["slots"][SLOT]["metrics"]["legacy_tls_key_transport"]
+        mt = run(make_series(os.path.join(tmp, "k2"), fr), PLAN)["slots"][SLOT]["metrics"]["deprecated_tls_sessions"]
         check("re-sealed logs: 13 repeat frames, nothing supported",
               sum(g["kind"] == "repeat" for g in mt["gaps"]) == 13 and not mt["supports_level_4"])
 
@@ -268,6 +268,25 @@ def main():
         check("no x509 input: cert metrics not collected, no segment breaks, slot still supported",
               set(s["not_collected"]) >= {"rsa_keys_under_2048", "certs_signed_md5_or_sha1"}
               and s["supports_level_4"] is True)
+
+        # ---- count of a list, and a severity the scanner left out
+        emap2 = json.loads(json.dumps(EMAP))
+        emap2["series_metrics"][SLOT] = [
+            {"id": "no_mfa", "type": "migrate", "direction": "down", "count": True,
+             "path": "pqc_readiness.no_mfa", "max_interval_days": 8},
+            {"id": "crit", "type": "hold_zero", "path": "pqc_readiness.sev.CRITICAL",
+             "absent_is_zero_when": "pqc_readiness.present", "max_interval_days": 8}]
+        fr = []
+        for i, (_, t) in enumerate(weekly(14)):
+            o, box = obs(t=t)
+            o["pqc_readiness"]["no_mfa"] = ["u%d" % j for j in range(14 - i)]
+            o["pqc_readiness"]["sev"] = {"HIGH": 3}
+            fr.append(((o, box), t))
+        ms = run(make_series(os.path.join(tmp, "k4"), fr), None, emap=emap2)["slots"][SLOT]["metrics"]
+        check("count:true turns the accounts-without-MFA list into 14 -> 1",
+              ms["no_mfa"]["first"] == 14 and ms["no_mfa"]["latest"] == 1)
+        check("CRITICAL absent from the scanner's table counts as zero, held",
+              ms["crit"]["status"] == "held at zero")
 
         # ---- camera moved
         fr = []

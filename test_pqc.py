@@ -106,6 +106,22 @@ class TLS(unittest.TestCase):
         self.assertEqual(servers, ["10.1.1.9", "10.1.1.20"])  # 10.1.1.5 negotiated PQ
         self.assertEqual(t["internal_servers_classical_only_top"][0]["ports"], ["8443"])
 
+    def test_deprecated_sessions(self):
+        lines = [
+            {"ts": 1, "id.resp_h": "10.0.0.1", "version": "TLSv10", "cipher": "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+             "curve": "secp256r1", "established": True},
+            {"ts": 2, "id.resp_h": "10.0.0.2", "version": "TLSv12", "cipher": "TLS_RSA_WITH_AES_128_GCM_SHA256",
+             "established": True},
+            {"ts": 3, "id.resp_h": "10.0.0.3", "version": "TLSv11", "cipher": "TLS_RSA_WITH_AES_128_CBC_SHA",
+             "established": True},
+            {"ts": 4, "id.resp_h": "10.0.0.4", "version": "TLSv13", "cipher": "TLS_AES_128_GCM_SHA256",
+             "curve": "x25519", "established": True},
+            {"ts": 5, "id.resp_h": "10.0.0.5", "version": "TLS 1.0", "cipher": "x", "established": True},
+        ]
+        t = pqc.observe_tls([("\n".join(json.dumps(x) for x in lines), "auto")])
+        self.assertEqual(t["legacy_version_sessions"], 3)   # TLSv10, TLSv11, "TLS 1.0"
+        self.assertEqual(t["deprecated_sessions"], 4)       # plus TLS 1.2 RSA key transport; the 1.1 RSA one counts once
+
     def test_ecs(self):
         t = pqc.observe_tls([(ECS_SSL, "auto")])
         self.assertEqual(t["by_class"]["pq_hybrid"], 1)
@@ -157,6 +173,15 @@ class Cbom(unittest.TestCase):
         self.assertEqual(c["quantum_vulnerable"], 7)
         self.assertIn("RSA-2048", c["quantum_vulnerable_names"])
         self.assertEqual(c["algorithms"], c["quantum_vulnerable"] + c["post_quantum"] + c["level_not_set"])
+
+    def test_deprecated_algorithms_in_cbom(self):
+        with open(os.path.join(HERE, "samples", "crypto-bom-sample.cbom.json")) as f:
+            c = pqc.observe_cbom(f.read(), "sample")
+        self.assertEqual(c["deprecated_names"], ["AES-ECB-mode", "MD5", "RSA-1024"])
+        for good in ("AES-256-GCM", "SHA-256", "RSA-2048", "ML-KEM", "CHACHA20-POLY1305"):
+            self.assertFalse(pqc._deprecated_algorithm({"name": good}), good)
+        for bad in ("SHA-1", "sha1WithRSAEncryption", "3DES", "RC4", "DES-CBC", "RSA 1024"):
+            self.assertTrue(pqc._deprecated_algorithm({"name": bad}), bad)
 
     def test_not_cyclonedx(self):
         self.assertIn("error", pqc.observe_cbom('{"spdxVersion": "SPDX-2.3"}', "x.json"))
