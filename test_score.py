@@ -7,7 +7,8 @@ Claims under test:
   - fail closed: a package that does not verify is refused, exit 2;
   - the arithmetic is the questionnaire's (sum of dim.weight * sum(sub.weight * level));
   - evidence class is the ceiling (attested never exceeds 2, stated never exceeds 1,
-    observed never exceeds 4, level 5 never appears);
+    an observed snapshot never exceeds 3, level 4 only through a supporting series
+    that ends at this package, level 5 never appears);
   - observed beats attested on the same subcriterion and the disagreement is a
     reported contradiction, not an average;
   - a slot with no rubric home is a reported gap, never a silent drop.
@@ -60,11 +61,37 @@ def main():
     out = sc.score_package(pkg, rubrics, emap)
     r = out["rubrics"]["people-v1"]
     lvl = [s for d in r["dimensions"] if d["n"] == 2 for s in d["subcriteria"] if s["key"] == "2a"][0]["level"]
-    check("100% observed MFA coverage -> level 4 (observed cap), not 5", lvl == 4)
-    expected_comparable = dim2["weight"] * (w2a * 4)
+    check("100% observed MFA coverage, one snapshot -> level 3 (snapshot cap), not 4", lvl == 3)
+    sub2a = [s for d in r["dimensions"] if d["n"] == 2 for s in d["subcriteria"] if s["key"] == "2a"][0]
+    check("the snapshot cap explains itself", "one snapshot shows the state" in sub2a["evidence"]["why"])
+    expected_comparable = dim2["weight"] * (w2a * 3)
     check("comparable score = dim.weight * sub.weight * level with everything else 0",
           abs(r["score_comparable"] - round(expected_comparable, 3)) < 1e-6)
-    check("covered score renormalises to the level itself when one sub is scored", r["score_covered"] == 4.0)
+    check("covered score renormalises to the level itself when one sub is scored", r["score_covered"] == 3.0)
+
+    print("level 4 through a supporting series (change log 2026-12-04)")
+    ph = pkg["seal"]["package_hash"]
+    good = {"latest_package_hash": ph, "frames_verified": 14,
+            "slots": {"people-v1:mfa": {"supports_level_4": True, "why": []}}}
+
+    def lvl_with(streams):
+        o = sc.score_package(pkg, rubrics, emap, streams=streams)
+        return [s for d in o["rubrics"]["people-v1"]["dimensions"] for s in d["subcriteria"] if s["key"] == "2a"][0]
+    sub = lvl_with([good])
+    check("supporting series ending at this package -> level 4", sub["level"] == 4 and sub["evidence"]["series"])
+    other = dict(good, latest_package_hash="0" * 64)
+    sub = lvl_with([other])
+    check("supporting series that ends at a different package -> still 3, says why",
+          sub["level"] == 3 and "not this one" in sub["evidence"]["why"])
+    weak = dict(good, slots={"people-v1:mfa": {"supports_level_4": False, "why": ["mfa: 5 frames (need 12)"]}})
+    sub = lvl_with([weak])
+    check("series that does not support -> 3, with the series' reason",
+          sub["level"] == 3 and "need 12" in sub["evidence"]["why"])
+    apkg = build([item("technology-v1:2.2a", "third_party_attestation", {"attested": {"present": True}}, mode="document")])
+    ao = sc.score_package(apkg, rubrics, emap, streams=[dict(good, latest_package_hash=apkg["seal"]["package_hash"],
+                                                             slots={"technology-v1:2.2a": {"supports_level_4": True}})])
+    alvl = [s for d in ao["rubrics"]["technology-v1"]["dimensions"] for s in d["subcriteria"] if s["key"] == "2a"][0]["level"]
+    check("a series cannot lift an attestation past its cap of 2", alvl == 2)
     check("coverage reported as 1 of 18", r["subcriteria_scored"] == 1 and r["subcriteria_total"] == 18)
     check("level 5 never awarded", not any(s["level"] == 5 for rr in out["rubrics"].values()
                                             for d in rr["dimensions"] for s in d["subcriteria"]))

@@ -1,0 +1,638 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:19a1ad22-ded8-4320-80fc-d7b8446ad4e8",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-04T19:06:43Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "cbom-tool",
+          "version": "0.1.0"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/aes",
+      "name": "AES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "line": 3
+          },
+          {
+            "location": "app.py",
+            "line": 4
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:reference-count",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/aes-128-cbc",
+      "name": "AES-128-CBC",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/aes-128-gcm",
+      "name": "AES-128-GCM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "ae"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/aes-256-cbc",
+      "name": "AES-256-CBC",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/aes-256-gcm",
+      "name": "AES-256-GCM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "ae"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/aes-ecb-mode",
+      "name": "AES-ECB-mode",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:risk",
+          "value": "ECB mode leaks data patterns"
+        },
+        {
+          "name": "cbom-tool:reference-count",
+          "value": "1"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "line": 4
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/chacha20-poly1305",
+      "name": "CHACHA20-POLY1305",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "ae"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/dhe",
+      "name": "DHE",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:quantum-vulnerable",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/ecdhe",
+      "name": "ECDHE",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:quantum-vulnerable",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/md5",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash"
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:risk",
+          "value": "MD5 is broken"
+        },
+        {
+          "name": "cbom-tool:reference-count",
+          "value": "1"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "line": 2
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/ml-kem",
+      "name": "ML-KEM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:reference-count",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/rsa",
+      "name": "RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-tool:reference-count",
+          "value": "1"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "line": 5
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/rsa-1024",
+      "name": "RSA-1024",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:risk",
+          "value": "RSA key under 2048 bits is too small"
+        },
+        {
+          "name": "cbom-tool:quantum-vulnerable",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/rsa-2048",
+      "name": "RSA-2048",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:quantum-vulnerable",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/rsa-signature",
+      "name": "RSA-signature",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:quantum-vulnerable",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/sha-256",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:reference-count",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/sha-384",
+      "name": "SHA-384",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/sha256withrsaencryption",
+      "name": "sha256WithRSAEncryption",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        },
+        "oid": "1.2.840.113549.1.1.11"
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:quantum-vulnerable",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/certificate/12d9f71f93d87ba81e3f8f67b57937d2",
+      "name": "CN=www.valuechainrisk.org",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=www.valuechainrisk.org",
+          "issuerName": "CN=YR2,O=Let's Encrypt,C=US",
+          "notValidBefore": "2026-10-28T02:57:36Z",
+          "notValidAfter": "2027-01-26T02:57:35Z",
+          "signatureAlgorithmRef": "crypto/algorithm/sha256withrsaencryption",
+          "subjectPublicKeyRef": "crypto/key/12d9f71f93d87ba81e3f8f67b57937d2-public",
+          "certificateFormat": "X.509"
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:sha256-fingerprint",
+          "value": "12d9f71f93d87ba81e3f8f67b57937d2c8a0ceb8cb9603e9e88737931bb8ec0a"
+        },
+        {
+          "name": "cbom-tool:serial-number",
+          "value": "68f6a11442da2452f2a409bef1c6a00b841"
+        },
+        {
+          "name": "cbom-tool:found-at",
+          "value": "valuechainrisk.org:443"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/certificate/8f13940650935d48ac6404d301d996a2",
+      "name": "CN=test",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=test",
+          "issuerName": "CN=test",
+          "notValidBefore": "2026-12-03T03:48:48Z",
+          "notValidAfter": "2026-12-04T03:48:48Z",
+          "signatureAlgorithmRef": "crypto/algorithm/sha256withrsaencryption",
+          "subjectPublicKeyRef": "crypto/key/8f13940650935d48ac6404d301d996a2-public",
+          "certificateFormat": "X.509"
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:sha256-fingerprint",
+          "value": "8f13940650935d48ac6404d301d996a2d7d1e18905153eb2e5f11a0bef690961"
+        },
+        {
+          "name": "cbom-tool:serial-number",
+          "value": "f69b02fdd00b4b210f3446a47dce50998ea65c7"
+        },
+        {
+          "name": "cbom-tool:found-at",
+          "value": "old.pem"
+        },
+        {
+          "name": "cbom-tool:risk",
+          "value": "Certificate has expired"
+        },
+        {
+          "name": "cbom-tool:self-signed",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/key/12d9f71f93d87ba81e3f8f67b57937d2-public",
+      "name": "public key of certificate 12d9f71f",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "algorithmRef": "crypto/algorithm/rsa-2048",
+          "size": 2048
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/key/8f13940650935d48ac6404d301d996a2-public",
+      "name": "public key of certificate 8f139406",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "algorithmRef": "crypto/algorithm/rsa-1024",
+          "size": 1024
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/key/file-dbf7588e74c5",
+      "name": "private key file",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "private-key"
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:found-at",
+          "value": "old.key"
+        },
+        {
+          "name": "cbom-tool:risk",
+          "value": "Private key stored as a file on disk"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/protocol/tls-1-2-on-valuechainrisk-org-443",
+      "name": "TLS 1.2 on valuechainrisk.org:443",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "cipherSuites": [
+            {
+              "name": "DHE-RSA-AES128-GCM-SHA256",
+              "algorithms": [
+                "crypto/algorithm/dhe",
+                "crypto/algorithm/rsa-signature",
+                "crypto/algorithm/aes-128-gcm"
+              ]
+            },
+            {
+              "name": "DHE-RSA-AES256-GCM-SHA384",
+              "algorithms": [
+                "crypto/algorithm/dhe",
+                "crypto/algorithm/rsa-signature",
+                "crypto/algorithm/aes-256-gcm"
+              ]
+            },
+            {
+              "name": "ECDHE-RSA-AES128-GCM-SHA256",
+              "algorithms": [
+                "crypto/algorithm/ecdhe",
+                "crypto/algorithm/rsa-signature",
+                "crypto/algorithm/aes-128-gcm"
+              ]
+            },
+            {
+              "name": "ECDHE-RSA-AES128-SHA256",
+              "algorithms": [
+                "crypto/algorithm/ecdhe",
+                "crypto/algorithm/rsa-signature",
+                "crypto/algorithm/aes-128-cbc",
+                "crypto/algorithm/sha-256"
+              ]
+            },
+            {
+              "name": "ECDHE-RSA-AES256-GCM-SHA384",
+              "algorithms": [
+                "crypto/algorithm/ecdhe",
+                "crypto/algorithm/rsa-signature",
+                "crypto/algorithm/aes-256-gcm"
+              ]
+            },
+            {
+              "name": "ECDHE-RSA-AES256-SHA384",
+              "algorithms": [
+                "crypto/algorithm/ecdhe",
+                "crypto/algorithm/rsa-signature",
+                "crypto/algorithm/aes-256-cbc",
+                "crypto/algorithm/sha-384"
+              ]
+            },
+            {
+              "name": "ECDHE-RSA-CHACHA20-POLY1305",
+              "algorithms": [
+                "crypto/algorithm/ecdhe",
+                "crypto/algorithm/rsa-signature",
+                "crypto/algorithm/chacha20-poly1305"
+              ]
+            }
+          ],
+          "version": "1.2"
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:found-at",
+          "value": "valuechainrisk.org:443"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/protocol/tls-1-3-on-valuechainrisk-org-443",
+      "name": "TLS 1.3 on valuechainrisk.org:443",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "cipherSuites": [
+            {
+              "name": "TLS_AES_256_GCM_SHA384",
+              "algorithms": [
+                "crypto/algorithm/aes-256-gcm"
+              ]
+            }
+          ],
+          "version": "1.3"
+        }
+      },
+      "properties": [
+        {
+          "name": "cbom-tool:found-at",
+          "value": "valuechainrisk.org:443"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "crypto/certificate/12d9f71f93d87ba81e3f8f67b57937d2",
+      "dependsOn": [
+        "crypto/algorithm/sha256withrsaencryption",
+        "crypto/key/12d9f71f93d87ba81e3f8f67b57937d2-public"
+      ]
+    },
+    {
+      "ref": "crypto/certificate/8f13940650935d48ac6404d301d996a2",
+      "dependsOn": [
+        "crypto/algorithm/sha256withrsaencryption",
+        "crypto/key/8f13940650935d48ac6404d301d996a2-public"
+      ]
+    },
+    {
+      "ref": "crypto/key/12d9f71f93d87ba81e3f8f67b57937d2-public",
+      "dependsOn": [
+        "crypto/algorithm/rsa-2048"
+      ]
+    },
+    {
+      "ref": "crypto/key/8f13940650935d48ac6404d301d996a2-public",
+      "dependsOn": [
+        "crypto/algorithm/rsa-1024"
+      ]
+    },
+    {
+      "ref": "crypto/protocol/tls-1-2-on-valuechainrisk-org-443",
+      "dependsOn": [
+        "crypto/algorithm/aes-128-cbc",
+        "crypto/algorithm/aes-128-gcm",
+        "crypto/algorithm/aes-256-cbc",
+        "crypto/algorithm/aes-256-gcm",
+        "crypto/algorithm/chacha20-poly1305",
+        "crypto/algorithm/dhe",
+        "crypto/algorithm/ecdhe",
+        "crypto/algorithm/rsa-signature",
+        "crypto/algorithm/sha-256",
+        "crypto/algorithm/sha-384",
+        "crypto/certificate/12d9f71f93d87ba81e3f8f67b57937d2"
+      ]
+    },
+    {
+      "ref": "crypto/protocol/tls-1-3-on-valuechainrisk-org-443",
+      "dependsOn": [
+        "crypto/algorithm/aes-256-gcm",
+        "crypto/certificate/12d9f71f93d87ba81e3f8f67b57937d2"
+      ]
+    }
+  ]
+}

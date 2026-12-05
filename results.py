@@ -8,7 +8,7 @@ contradictions, and the gaps. No external fonts, scripts, or requests, so it ope
 same on an air-gapped machine and can be attached to an email as is.
 
   results.py PACKAGE.json [--out results.html] [--rubrics DIR] [--map MAP.json]
-                          [--registry DIR] [--blobs DIR]
+                          [--registry DIR] [--blobs DIR] [--stream STREAM.json]
 
 A package that does not verify gets a results page that says REFUSED and shows no score.
 Beta scores use the DRAFT evidence map and the page says so.
@@ -145,7 +145,9 @@ def page(pkg, pkg_path, ok, vlog, out):
     if ok and out is not None:
         status = out.get("map_status") or "draft"
         body.append('<p><span class="badge warn">Draft method</span> <span class="note">Levels are proposals until VCRI ratifies '
-                    'the evidence map. Level 5 is never awarded by this scorer. Map status: %s</span></p>' % e(status))
+                    'the evidence map. One snapshot of observed evidence is capped at level 3: it shows the state of a '
+                    'system, not that the system is managed. Level 4 needs a sealed series of snapshots against the '
+                    'organisation\'s own sealed targets. Level 5 is never awarded by this scorer. Map status: %s</span></p>' % e(status))
         body.append("<h2>Scores</h2>")
         if not out["rubrics"]:
             body.append('<div class="card"><p>No scorable evidence in this package yet.</p></div>')
@@ -184,6 +186,8 @@ def main(argv=None):
     ap.add_argument("--map", default=os.path.join(HERE, "scorer-evidence-map-v0.json"))
     ap.add_argument("--registry")
     ap.add_argument("--blobs")
+    ap.add_argument("--stream", action="append", default=[],
+                    help="a streamscore.py --json result whose series ends at this package (repeatable)")
     a = ap.parse_args(argv)
 
     pkg = sc.load(a.package)
@@ -194,7 +198,7 @@ def main(argv=None):
         ids = sc.load(os.path.join(a.rubrics, "index.json"))
         rubrics = {rid: sc.load(os.path.join(a.rubrics, rid + ".json")) for rid in ids
                    if os.path.isfile(os.path.join(a.rubrics, rid + ".json"))}
-        out = sc.score_package(pkg, rubrics, emap)
+        out = sc.score_package(pkg, rubrics, emap, streams=[sc.load(p) for p in a.stream])
     dest = a.out or os.path.join(os.path.dirname(os.path.abspath(a.package)), "results.html")
     with open(dest, "w") as f:
         f.write(page(pkg, a.package, ok, vlog, out))

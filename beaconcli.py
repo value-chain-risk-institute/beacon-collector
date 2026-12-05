@@ -36,6 +36,7 @@ COMMANDS = [
     ("point", "point", "Seal span pointers from a document to a framework requirement"),
     ("ai-usage", "aiusage", "Seal AI service use observed in network logs"),
     ("security-onion", "securityonion", "Seal evidence from a Security Onion export"),
+    ("pqc", "pqc", "Seal post-quantum readiness from TLS logs, Wazuh and CBOMs"),
     ("agent", "agentmode", "Continuous collection for an agentic AI deployment"),
     ("reconstruct", "reconstruct", "Turn sealed agent-action packages into a timeline"),
     ("merge", "merge", "Merge packages from several machines into one"),

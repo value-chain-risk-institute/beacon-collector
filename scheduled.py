@@ -55,6 +55,8 @@ MODES = {
     "outside-in": ("outsidein.py", "collect"),
     "export-csv": ("exportcsv.py", "collect"),
     "oscal": ("oscalmode.py", "collect"),
+    # 2026-12-04: post-quantum readiness, so streamscore.py has a series to read
+    "pqc": ("pqc.py", "collect"),
 }
 VERIFIERS = {
     "scanner": "collector.py",
@@ -66,6 +68,7 @@ VERIFIERS = {
     "outside-in": "outsidein.py",
     "export-csv": "exportcsv.py",
     "oscal": "oscalmode.py",
+    "pqc": "pqc.py",
 }
 
 

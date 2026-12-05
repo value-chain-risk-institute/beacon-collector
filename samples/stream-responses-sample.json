@@ -1,0 +1,6 @@
+{
+  "_what": "The organisation's responses to regression events and control-chart signals, read by streamscore.py --responses. Today these are stated evidence; a sealed ticketing export would make them recorded.",
+  "responses": [
+    {"metric": "rsa_keys_under_2048", "frame_sequence": 7, "ref": "CHG-1042", "note": "vendor appliance cert reissued at 3072 bits"}
+  ]
+}
