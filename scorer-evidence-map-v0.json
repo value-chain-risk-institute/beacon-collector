@@ -304,5 +304,61 @@
     "note": "PROVISIONAL (2026-09-30). Third-party 0-10 check scores (e.g. OpenSSF Scorecard): mean of conclusive checks on the slot; >=8 earns the full attested level, >=4 earns one level less, below 4 earns nothing; any check at 0 earns nothing. Cut points to be revisited against Scorecard's public score distribution and pilot data; see ADAPTER-ROADMAP.md."
   },
   "stated_present_level": 1,
-  "stated_present_note": "DRAFT 2026-10-16 (document ingester v0.2). A policy excerpt that a named reviewer confirmed against a framework clause, routed to a subcriterion by a crosswalk, is the subject's own declaration: stated class, cap 1. Unconfirmed proposals score nothing. Which clauses route to which subcriteria is the crosswalk's methodology decision (crosswalks/, DRAFT), not this map's."
+  "stated_present_note": "DRAFT 2026-10-16 (document ingester v0.2). A policy excerpt that a named reviewer confirmed against a framework clause, routed to a subcriterion by a crosswalk, is the subject's own declaration: stated class, cap 1. Unconfirmed proposals score nothing. Which clauses route to which subcriteria is the crosswalk's methodology decision (crosswalks/, DRAFT), not this map's.",
+  "series_rules": {
+    "_status": "PROPOSAL 2026-12-04, not ratified. Read METHODOLOGY-series-scoring-PROPOSAL-v0.md. Applied by streamscore.py only; score.py ignores this block.",
+    "min_frames": 12,
+    "min_frames_for_limits": 20,
+    "scope_tolerance": 0.2,
+    "window_gap_hours": 24,
+    "run_rule_length": 8,
+    "xmr_limit_constant": 2.66,
+    "default_max_interval_days": 8,
+    "level_5": "never from a series; examination only"
+  },
+  "series_metrics": {
+    "_note": "PROPOSAL 2026-12-04. Keyed by collector slot. type: hold_zero | migrate | steady. scope_path names the denominator; provenance (box, source_system, collector) is always part of scope.",
+    "pqc:crypto-observed": [
+      {
+        "id": "legacy_tls_key_transport",
+        "type": "hold_zero",
+        "path": "pqc_readiness.tls_key_exchange.by_class.classical_rsa_no_fs",
+        "window_path": "pqc_readiness.tls_key_exchange.window",
+        "max_interval_days": 8
+      },
+      {
+        "id": "rsa_keys_under_2048",
+        "type": "hold_zero",
+        "path": "pqc_readiness.certificates.rsa_under_2048",
+        "scope_path": "pqc_readiness.certificates.distinct_certificates",
+        "max_interval_days": 8
+      },
+      {
+        "id": "certs_signed_md5_or_sha1",
+        "type": "hold_zero",
+        "path": "pqc_readiness.certificates.signed_with_md5_or_sha1",
+        "scope_path": "pqc_readiness.certificates.distinct_certificates",
+        "max_interval_days": 8
+      },
+      {
+        "id": "classical_only_internal_servers",
+        "type": "migrate",
+        "direction": "down",
+        "path": "pqc_readiness.tls_key_exchange.internal_servers_classical_only",
+        "scope_path": "pqc_readiness.tls_key_exchange.internal_servers_seen",
+        "window_path": "pqc_readiness.tls_key_exchange.window",
+        "max_interval_days": 8,
+        "regression_tolerance": 0
+      },
+      {
+        "id": "hosts_with_older_crypto_libraries",
+        "type": "migrate",
+        "direction": "down",
+        "path": "pqc_readiness.host_libraries.hosts_with_older_libraries",
+        "scope_path": "pqc_readiness.host_libraries.hosts_seen",
+        "max_interval_days": 8,
+        "regression_tolerance": 0
+      }
+    ]
+  }
 }

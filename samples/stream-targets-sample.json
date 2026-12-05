@@ -1,0 +1,11 @@
+{
+  "_what": "The organisation's own declared targets, read by streamscore.py --targets. Seal and anchor this file before the frames it judges, or its declared_utc is only a claim.",
+  "subject": "sample-bank",
+  "declared_by": "CISO (role, not a name)",
+  "declared_utc": "2026-12-15T00:00:00Z",
+  "expected_series": "sample-bank-prod",
+  "metrics": {
+    "classical_only_internal_servers": {"plan": [["2027-01-01", 40], ["2027-07-01", 20], ["2028-01-01", 0]]},
+    "hosts_with_older_crypto_libraries": {"plan": [["2027-01-01", 120], ["2027-12-31", 0]]}
+  }
+}

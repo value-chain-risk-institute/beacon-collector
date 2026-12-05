@@ -159,7 +159,7 @@ Rekor entry is permanent and public; the record says so rather than pretending.
 ## Scheduled mode (posture as a series)
 
 `scheduled.py run --config beacon-schedule.json` runs a configured list of collections
-(scanner, document, export) and keeps every sealed package under an org-owned state
+(scanner, document, export, pqc and the adapters) and keeps every sealed package under an org-owned state
 directory. Each package is chained to the previous one inside the sealed core
 (`collector.chain.prev_package_hash`), anchored at write time, and pending
 OpenTimestamps proofs are upgraded on later runs. `scheduled.py status` and
@@ -179,6 +179,31 @@ and level 5 is never awarded by the free scorer. Observed beats attested on the 
 subcriterion and the disagreement is printed as a contradiction. Slots with no home in
 the rubric are printed as gaps. The rules are VCRI's methodology, versioned and public;
 the scorer only applies them.
+
+## Scoring a series (streamscore.py, PROPOSAL)
+
+A single package is a snapshot. Scheduled mode makes a chained series of them, and
+`streamscore.py <state>/<series>/<job>/` reads that series and asks the CMM level 4
+question: is the organisation managing this metric to its own declared targets? It
+changes no snapshot score. It reports, per collector slot, whether the series supports
+level 4 and exactly why not.
+
+It checks the frames before it trusts the motion between them: every package verifies,
+the sequence has no hole, each `prev_package_hash` links, the series is the one the
+organisation declared, frames arrive on cadence, log windows are contiguous and move
+forward (re-sealing last week's logs is a repeat, not a frame), the stream hasn't
+stopped, and the camera didn't move (a different box or a scope jump starts a new
+segment). Then each metric is judged by its type: `hold_zero` (legacy TLS, weak keys,
+MD5 or SHA-1 signatures; any return to nonzero is a regression), `migrate` (against the
+organisation's own dated plan, declared before the frames it judges), or `steady` (an
+XmR control chart whose limits must sit inside the organisation's own specification).
+Regressions and signals are listed one by one with the response the organisation
+recorded, never averaged.
+
+    python3 streamscore.py ~/.beacon/org/acme-prod/pqc --targets targets.json --responses responses.json
+
+Method, rules and open questions: `METHODOLOGY-series-scoring-PROPOSAL-v0.md`. Numbers
+live in `series_rules` and `series_metrics` in the evidence map, all marked proposal.
 
 ## Security posture (why a public IP is fine)
 
@@ -201,7 +226,7 @@ does not need:
 `collector.py` scanner mode (Trivy) · `docs.py` document mode (SOC 2 / pen-test ingest) ·
 `exportmode.py` export mode (IdP) · `enroll.py` Ed25519 identity + signing · `merge.py`
 multi-box aggregation · `beaconlib.py` shared seal/sign/verify · `report.py` local report ·
-`securityonion.py` Security Onion / Wazuh adapter (WIP) · `pqc.py` post-quantum readiness from Zeek TLS and x509 logs, Wazuh package inventory and CBOMs · `send.py` optional encryption of a package to a recipient the org chooses (WIP) · `anchors.py` + `anchor.py` timestamp/OTS/Rekor anchoring and offline verify · `scheduled.py` scheduled mode (series, chain, upgrade) · `score.py` free reference scorer (+ `scorer-evidence-map-v0.json`, `rubrics/`). Adapters (2026-09-30, `ADAPTER-ROADMAP.md`): `sbommode.py` SBOM · `scorecardmode.py` OpenSSF Scorecard · `outsidein.py` SPF/DMARC/TLS for your own domain · `exportcsv.py` Entra, Google Workspace, KnowBe4-style, AWS IAM CSV exports · `oscalmode.py` OSCAL JSON · `adapterkit.py` shared plumbing.
+`securityonion.py` Security Onion / Wazuh adapter (WIP) · `pqc.py` post-quantum readiness from Zeek TLS and x509 logs, Wazuh package inventory and CBOMs · `send.py` optional encryption of a package to a recipient the org chooses (WIP) · `anchors.py` + `anchor.py` timestamp/OTS/Rekor anchoring and offline verify · `scheduled.py` scheduled mode (series, chain, upgrade) · `score.py` free reference scorer (+ `scorer-evidence-map-v0.json`, `rubrics/`) · `streamscore.py` series scoring for scheduled evidence (proposal). Adapters (2026-09-30, `ADAPTER-ROADMAP.md`): `sbommode.py` SBOM · `scorecardmode.py` OpenSSF Scorecard · `outsidein.py` SPF/DMARC/TLS for your own domain · `exportcsv.py` Entra, Google Workspace, KnowBe4-style, AWS IAM CSV exports · `oscalmode.py` OSCAL JSON · `adapterkit.py` shared plumbing.
 
 `SPEC.md` product spec + invariants · `EVIDENCE-SCHEMA-and-source-map-v0.1.md` data spec ·
 `JAWNCON-MVP-PLAN.md` the deployment plan.

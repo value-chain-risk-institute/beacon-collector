@@ -15,6 +15,7 @@ test: compile
 	$(PY) test_adapters.py
 	$(PY) test_ingest.py
 	$(PY) test_pqc.py
+	$(PY) test_streamscore.py
 
 build:
 	docker build -t beacon-collector:dogfood .
