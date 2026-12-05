@@ -1,6 +1,6 @@
-# Scoring a series of sealed snapshots: proposal v0
+# Scoring a series of sealed snapshots: v0
 
-Joshua Marpet and Cairn Viktor, 4 December 2026. Status: PROPOSAL for the VCRI change log. Nothing here changes a snapshot score until the change log ratifies it. Code: `streamscore.py`. Rules as data: `series_rules` and `series_metrics` in `scorer-evidence-map-v0.json`.
+Joshua Marpet and Cairn Viktor, 4 December 2026. Status: ratified by Joshua Marpet on 4 December 2026 (decisions below and in the evidence map's `_change_log`). The numbers are provisional until real data. Code: `streamscore.py`, with `score.py --stream` and `results.py --stream`. Rules as data: `series_rules` and `series_metrics` in `scorer-evidence-map-v0.json`.
 
 ## The question
 
@@ -47,18 +47,20 @@ No collector emits a steady metric yet. The type is built and tested; the first 
 
 ## The bank's own targets and responses
 
-- Targets file (JSON): the bank's plan for each migrate metric, its specification for each steady metric, the series it expects to run, the declaring person and the declaration time. Class today: stated (the subject's own claim), recorded by hash. The declaration time is only proven if the file is sealed and anchored before the frames it judges; ratification should require that.
-- Responses file (JSON): for each regression event or signal, a reference to what the bank did (change ticket, incident record). Class today: stated. Ratification should require recorded class (a ticketing-system export sealed like any other export).
+- Targets: the bank's plan for each migrate metric, its specification for each steady metric, the series it expects to run, and who declared them. Class: stated (the subject's own claim). They count only when sealed and anchored: `streamscore.py seal-targets targets.json` seals them and takes an RFC 3161 timestamp (plus OpenTimestamps). A plan is judged from the time its timestamp proves, never from the date written inside it, and frames sealed before that time are not judged against it. Plain JSON or a sealed but unanchored package is still read and shown, but supports no level. An edited targets package is refused.
+- Responses: for each regression event or signal, a reference to what the bank did (change ticket, incident record). Class today: stated. The next step is recorded class: a ticketing-system export sealed like any other export.
 
 ## Regression is never averaged
 
 A regression event stands on its own line in the output with its frame, its value and whether it has a response. It does not get folded into a mean, and a later good frame does not erase it.
 
-## What this does to the score (open questions for the change log)
+## Decisions (change log, 4 December 2026)
 
-The proposal deliberately changes nothing in `score.py`. The stream scorer reports, per collector slot, whether the series supports level 4 and why or why not. Questions the change log has to decide:
-
-1. Should a single snapshot of observed evidence stay capped at 4, or drop to 3 with level 4 reserved for a supporting series? Dropping it is the honest reading of CMM level 4 and lowers some existing scores.
-2. Are the numbers right? Proposed: `min_frames` 12 (a quarter of weekly frames), `min_frames_for_limits` 20, `scope_tolerance` 0.20, `window_gap_hours` 24, `run_rule_length` 8, and `max_interval_days` 8 for weekly metrics.
-3. Should a targets file be required to be sealed and anchored before it counts?
+1. The observed snapshot cap drops from 4 to 3, with the reason printed whenever it bites: "one snapshot shows the state of a system, not that it is managed. Level 4 (Quantitatively Managed) needs a sealed series that shows it held or improved over time against the organisation's own sealed targets." Level 4 for observed evidence comes only through `score.py --stream`, and only when the series supports level 4 on that slot and its latest frame is the package being scored. A series ending at some other package says nothing about this one. A series cannot lift attested or stated evidence past their caps.
+2. The numbers stand for now and will be tuned on real data: `min_frames` 12 (a quarter of weekly frames), `min_frames_for_limits` 20, `scope_tolerance` 0.20, `window_gap_hours` 24, `run_rule_length` 8, `max_interval_days` 8 for weekly metrics.
+3. Targets count only when sealed and anchored (above).
 4. Level 5 stays examination only. A stream can show the mean being moved on purpose, but a person has to examine why.
+
+## What the cap change does today
+
+Every package that scored 4 on observed evidence now scores 3 unless a supporting series comes with it. Only the post-quantum slot (`pqc:crypto-observed`) has series metrics so far, and that slot is not yet wired to a rubric subcriterion, so in practice no subcriterion can reach 4 until both happen: series metrics for the slots that matter (MFA coverage, vulnerability findings, configuration checks) and the pqc rubric mapping. That is the honest state, not a bug: until a collector shows a metric managed over time, the free scorer can't say it is.

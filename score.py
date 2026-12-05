@@ -15,7 +15,10 @@ Rules of the house, in code:
     coverage percentage so nobody mistakes sparse evidence for a bad posture.
   - Leveling is not this file's opinion. Every rule lives in the evidence map
     (VCRI's, versioned, public). This file applies them and shows its work.
-  - Evidence class is the ceiling (observed 4, recorded 3, attested 2, stated 1). Level 5 is
+  - Evidence class is the ceiling (observed snapshot 3, recorded 3, attested 2, stated 1).
+    Observed evidence reaches 4 only with --stream: a streamscore.py result whose series
+    supports level 4 on that slot and whose latest frame IS this package (change log
+    2026-12-04). When the snapshot cap bites, the reason is printed. Level 5 is
     never awarded here. Observed beats attested on the same subcriterion, and the
     disagreement is reported as a contradiction rather than averaged away.
   - Collector slots with no home in the rubric are reported as gaps.
@@ -154,8 +157,28 @@ def apply_rule(rule, observation, emap):
     return None, "unknown rule type %r" % t
 
 
-def score_package(pkg, rubrics, emap):
+def series_support(streams, pkg):
+    """slot -> (True, why) for slots whose series supports level 4 AND ends at this
+    package. A stream that ends elsewhere says nothing about this package."""
+    out = {}
+    ph = (pkg.get("seal") or {}).get("package_hash")
+    for st in streams or []:
+        for slot, s in (st.get("slots") or {}).items():
+            if st.get("latest_package_hash") != ph:
+                out.setdefault(slot, (False, "series given ends at package %s, not this one"
+                                      % (st.get("latest_package_hash") or "?")[:16]))
+            elif s.get("supports_level_4"):
+                out[slot] = (True, "series of %s frames supports level 4 (chain intact, targets proven)"
+                             % st.get("frames_verified"))
+            else:
+                out.setdefault(slot, (False, "series does not support level 4: " + "; ".join(s.get("why", []))[:300]))
+    return out
+
+
+def score_package(pkg, rubrics, emap, streams=None):
     caps = emap["class_caps"]
+    series_caps = {k: v for k, v in emap.get("series_caps", {}).items() if not k.startswith("_")}
+    support = series_support(streams, pkg)
     per_sub = {}        # (rubric, key) -> chosen evidence record
     candidates = {}     # (rubric, key) -> all evidence records
     gaps = []
@@ -190,10 +213,21 @@ def score_package(pkg, rubrics, emap):
             # the slot's observed-evidence rule expects.
             rule = {"type": "stated_present"}
         raw, why = apply_rule(rule, obs, emap)
+        series_note = None
+        if cls in series_caps and series_caps[cls] > cap:
+            ok, swhy = support.get(slot, (False, None))
+            if ok:
+                cap = series_caps[cls]
+                series_note = swhy
+            elif raw is not None and raw > cap:
+                why += " | " + emap.get("snapshot_cap_explanation", "capped: level 4 needs a series") + \
+                       (" (%s)" % swhy if swhy else "")
+        elif cls in series_caps and slot in support:
+            series_note = support[slot][1]
         level = None if raw is None else min(raw, cap)
         rec = {"slot": slot, "class": cls, "cap": cap, "raw_level": raw, "level": level,
                "why": why, "mode": item.get("mode"), "collected_utc": item.get("collected_utc"),
-               "item_sha256": item.get("item_sha256")}
+               "item_sha256": item.get("item_sha256"), "series": series_note}
         k = (spec["rubric"], spec["key"])
         candidates.setdefault(k, []).append(rec)
     contradictions = []
@@ -278,6 +312,7 @@ def grade_for(rubric, P, dims_out, covered=True):
 
 def render(out, pkg_path):
     lines = ["FREE-TIER REFERENCE SCORE (draft rules; see the evidence map). Level 5 is never awarded here.",
+             "A single snapshot of observed evidence is capped at level 3; level 4 needs a supporting series (--stream).",
              "package: %s" % pkg_path, ""]
     for rid, r in out["rubrics"].items():
         lines.append("== %s: covered %s (grade %s) | comparable %s | coverage %d/%d subcriteria (%d%%)" % (
@@ -317,6 +352,9 @@ def main():
     ap.add_argument("--registry")
     ap.add_argument("--blobs")
     ap.add_argument("--json", help="also write the full result here")
+    ap.add_argument("--stream", action="append", default=[],
+                    help="a streamscore.py --json result for the series this package ends; "
+                         "observed evidence can reach level 4 only through one (repeatable)")
     ap.add_argument("--skip-verify", action="store_true", help="TESTING ONLY; scoring an unverified package is not a score")
     a = ap.parse_args()
 
@@ -333,7 +371,7 @@ def main():
     ids = load(os.path.join(a.rubrics, "index.json"))
     rubrics = {rid: load(os.path.join(a.rubrics, rid + ".json")) for rid in ids
                if os.path.isfile(os.path.join(a.rubrics, rid + ".json"))}
-    out = score_package(pkg, rubrics, emap)
+    out = score_package(pkg, rubrics, emap, streams=[load(p) for p in a.stream])
     out["package_hash"] = pkg.get("seal", {}).get("package_hash")
     out["verified"] = not a.skip_verify
     print(render(out, a.package))

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""streamscore.py, series scoring for scheduled evidence (PROPOSAL v0, 2026-12-04).
+"""streamscore.py, series scoring for scheduled evidence (v0, ratified 2026-12-04; numbers provisional).
 
 score.py reads one sealed package. This reads a scheduled series of them (one job
 directory written by scheduled.py) and answers a different question: does the
 series show the organisation managing a metric to its own declared targets? That
 is the CMM level 4 question. Method and open questions:
-METHODOLOGY-series-scoring-PROPOSAL-v0.md. Rules as data: series_rules and
+METHODOLOGY-series-scoring-v0.md. Rules as data: series_rules and
 series_metrics in the evidence map.
 
-  streamscore.py JOB_DIR [--map scorer-evidence-map-v0.json] [--targets T.json]
+  streamscore.py seal-targets TARGETS.json --out-dir DIR [--sign]   # BEFORE the frames
+  streamscore.py JOB_DIR [--map scorer-evidence-map-v0.json] [--targets DIR/package.json]
                          [--responses R.json] [--registry DIR] [--now ISO8601]
                          [--json OUT.json]
 
@@ -25,8 +26,11 @@ Rules of the house, in code:
     change starts a new segment. Only the current segment can support a level.
   - Gaps are gaps: cadence, window contiguity and staleness are checked.
   - Regressions are listed one by one, never averaged.
-  - This file changes no score. It reports supports_level_4 per slot and why.
-    Level 5 is never awarded.
+  - The organisation's targets count only when sealed and anchored (seal-targets);
+    a plan is judged from its proven anchor time, never the date written in it.
+  - This file changes no score by itself. score.py --stream reads its JSON: observed
+    evidence reaches level 4 only on a slot whose series supports it, and only in
+    the package that is the series' latest frame. Level 5 is never awarded.
 """
 import argparse
 import contextlib
@@ -277,7 +281,10 @@ def eval_migrate(seg, metric, rules, responses, target):
             continue
         ok = p["value"] <= pv if down else p["value"] >= pv
         judged.append({"sequence": p["seq"], "value": p["value"], "plan": round(pv, 2), "on_plan": ok})
-    out["plan"] = {"points": plan, "judged_frames": len(judged),
+    if not target.get("_proven"):
+        why.append("plan is not sealed and anchored, so its date is only a claim (%s)"
+                   % (target.get("_proof") or "plain JSON"))
+    out["plan"] = {"points": plan, "proven": bool(target.get("_proven")), "judged_frames": len(judged),
                    "latest": judged[-1] if judged else None,
                    "frames_behind": [j["sequence"] for j in judged if not j["on_plan"]]}
     if len(judged) < rules.get("min_frames", 12):
@@ -330,12 +337,100 @@ def eval_steady(seg, metric, rules, responses, target):
     if lo is None and hi is None:
         why.append("no specification declared by the organisation; stability is not capability")
     else:
+        if not spec.get("_proven"):
+            why.append("specification is not sealed and anchored, so its date is only a claim (%s)"
+                       % (spec.get("_proof") or "plain JSON"))
         capable = (lo is None or lcl >= lo) and (hi is None or ucl <= hi)
         out["capable"] = capable
         if not capable:
             why.append("control limits [%.2f, %.2f] fall outside the declared specification [%s, %s]"
                        % (lcl, ucl, lo, hi))
     return out, why
+
+
+# ---------------------------------------------------------------- the organisation's targets
+
+TARGETS_SLOT = "stream:declared-targets"
+
+
+def targets_proven_time(pkg_path):
+    """When was this targets package PROVEN to exist? An RFC 3161 token that verifies
+    offline against the pinned TSA certificate. Returns (datetime or None, how)."""
+    try:
+        import anchors as an
+    except Exception as e:  # pragma: no cover
+        return None, "anchors module unavailable (%s)" % type(e).__name__
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        ok, findings = an.verify_package_anchors(pkg_path)
+    tok = [f for k, f in findings if k == "rfc3161"]
+    rec = an._load_json(an.record_path(pkg_path)) or {}
+    ts = [a for a in rec.get("anchors", []) if a.get("kind") == "rfc3161" and a.get("state") == "confirmed"]
+    if not ok:
+        return None, "anchor check FAILED: %s" % "; ".join("%s %s" % kv for kv in findings)[:200]
+    if ts and tok and "verifies offline" in tok[0]:
+        return parse_t(ts[0].get("observed_time")), "RFC 3161 token from %s verifies offline" % ts[0].get("authority")
+    return None, "sealed but no verifying RFC 3161 anchor (%s)" % (tok[0] if tok else "no sidecar")
+
+
+def load_targets(path, registry=None):
+    obj = load(path)
+    if "seal" not in obj:
+        t = dict(obj)
+        t["_proven_utc"], t["_proof"] = None, "plain JSON, not sealed"
+        return t
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        ok = bl.verify_package(obj, blob_dir=os.path.join(os.path.dirname(os.path.abspath(path)), "blobs"),
+                               registry=registry)
+    if not ok:
+        sys.exit("REFUSED: targets package does not verify.\n" + buf.getvalue().strip())
+    items = [it for it in obj.get("items", []) if it.get("subcriterion") == TARGETS_SLOT]
+    if not items:
+        sys.exit("REFUSED: %s is a sealed package but holds no %s item" % (path, TARGETS_SLOT))
+    t = dict(items[0]["observation"]["targets"])
+    t["_proven_utc"], t["_proof"] = targets_proven_time(path)
+    return t
+
+
+def seal_targets(argv):
+    ap = argparse.ArgumentParser(prog="streamscore.py seal-targets",
+                                 description="Seal and anchor the organisation's declared targets. "
+                                             "Do it BEFORE the frames they will judge.")
+    ap.add_argument("targets")
+    ap.add_argument("--out-dir", default="out-targets")
+    ap.add_argument("--sign", action="store_true")
+    ap.add_argument("--home", default=os.path.expanduser("~/.beacon"))
+    ap.add_argument("--no-anchor", action="store_true", help="testing only: an unanchored plan proves no date")
+    a = ap.parse_args(argv)
+    targets = load(a.targets)
+    if "metrics" not in targets:
+        sys.exit("%s has no 'metrics' block; see samples/stream-targets-sample.json" % a.targets)
+    now = bl.utcnow()
+    item = {"subcriterion": TARGETS_SLOT, "mode": "document",
+            "source": {"tool": "streamscore", "kind": "declared-targets",
+                       "raw_sha256": None, "raw_note": "the targets are the observation itself"},
+            "observation": {"targets": targets},
+            "epistemic": "subject_claim", "verified_by_collector": False, "context": [],
+            "collected_utc": now,
+            "note": "the organisation's own plan and specification; stated class. Sealing and "
+                    "anchoring prove WHEN it was declared, which is what the series scorer needs"}
+    item["source"].pop("raw_sha256")
+    core = bl.build_package({"name": targets.get("subject", "unknown"), "scope": "declared-targets",
+                             "collected_utc": now},
+                            {"name": "beacon-targets", "version": "0.1.0"}, [item])
+    try:
+        pkg = bl.seal_and_sign(core, sign=a.sign, home=a.home)
+    except RuntimeError as e:
+        sys.exit(str(e))
+    os.makedirs(a.out_dir, exist_ok=True)
+    out = os.path.join(a.out_dir, "package.json")
+    with open(out, "w") as f:
+        f.write(json.dumps(pkg, indent=2))
+    print("targets sealed: %s -> %s" % (pkg["seal"]["package_hash"][:16], out))
+    bl.anchor_after_write(out, sealed_utc=now, home=a.home, enabled=not a.no_anchor)
+    when, how = targets_proven_time(out)
+    print("proven declaration time: %s (%s)" % (when.isoformat() if when else "NONE", how))
 
 
 # ---------------------------------------------------------------- the series
@@ -351,7 +446,13 @@ def score_series(frames, emap, targets=None, responses=None, now=None):
            "frames": len(frames), "frames_verified": len(good),
            "series": sorted({str(f.get("series")) for f in good}),
            "chain": chain, "slots": {}, "level_5_awarded": False,
-           "effect_on_snapshot_score": "none: proposal; the change log decides"}
+           "latest_package_hash": good[-1]["hash"] if good else None,
+           "latest_sequence": good[-1]["sequence"] if good else None,
+           "targets_proof": {"proven_utc": str(targets["_proven_utc"]) if targets.get("_proven_utc") else None,
+                             "how": targets.get("_proof")} if targets else None,
+           "effect_on_snapshot_score": ("score.py --stream: observed evidence in the package whose hash is "
+                                        "latest_package_hash may reach level 4 on a slot whose series supports it; "
+                                        "every other observed snapshot is capped at 3 (change log 2026-12-04)")}
     tmetrics = targets.get("metrics", {})
     expected = targets.get("expected_series")
     if expected and expected not in out["series"]:
@@ -388,7 +489,11 @@ def score_series(frames, emap, targets=None, responses=None, now=None):
             gaps, stale = find_gaps(cur, m, rules, now)
             tgt = dict(tmetrics.get(m["id"]) or {})
             if tgt:
-                tgt["_declared_utc"] = targets.get("declared_utc")
+                # A plan is judged from the time it is PROVEN to have existed (its
+                # anchor), not the date written inside it (decision 3, 2026-12-04).
+                tgt["_declared_utc"] = (targets.get("_proven_utc") or targets.get("declared_utc"))
+                tgt["_proven"] = bool(targets.get("_proven_utc"))
+                tgt["_proof"] = targets.get("_proof")
             if m["type"] == "hold_zero":
                 res, why = eval_hold_zero(cur, m, rules, responses)
             elif m["type"] == "migrate":
@@ -424,13 +529,19 @@ def score_series(frames, emap, targets=None, responses=None, now=None):
 
 
 def render(out, job_dir):
-    lines = ["SERIES SCORE (PROPOSAL v0; changes no snapshot score; level 5 never awarded)",
+    lines = ["SERIES SCORE (v0; numbers provisional; feeds score.py --stream; level 5 never awarded)",
              "job: %s" % job_dir,
              "frames: %d (%d verified); series %s; chain %s" % (
                  out["frames"], out["frames_verified"], ", ".join(out["series"]),
                  "intact" if out["chain"]["ok"] else "BROKEN")]
     for b in out["chain"]["breaks"]:
         lines.append("   chain: %s" % b)
+    tp = out.get("targets_proof")
+    if tp:
+        lines.append("targets: %s" % ("declared no later than %s (%s)" % (tp["proven_utc"], tp["how"])
+                                       if tp["proven_utc"] else "date NOT proven (%s)" % tp["how"]))
+    lines.append("latest frame: seq %s, package %s" % (out.get("latest_sequence"),
+                                                         (out.get("latest_package_hash") or "")[:16]))
     for slot, s in out["slots"].items():
         lines.append("")
         lines.append("== %s: supports level 4: %s" % (slot, "YES" if s["supports_level_4"] else "no"))
@@ -470,6 +581,8 @@ def render(out, job_dir):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "seal-targets":
+        return seal_targets(sys.argv[2:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("job_dir")
     ap.add_argument("--map", default=os.path.join(HERE, "scorer-evidence-map-v0.json"))
@@ -483,7 +596,7 @@ def main():
     frames = load_frames(os.path.expanduser(a.job_dir), registry=a.registry)
     if not frames:
         sys.exit("no seq*/package.json under %s" % a.job_dir)
-    targets = load(a.targets) if a.targets else None
+    targets = load_targets(a.targets, registry=a.registry) if a.targets else None
     responses = load(a.responses) if a.responses else None
     now = parse_t(a.now) if a.now else datetime.datetime.now(datetime.timezone.utc)
     out = score_series(frames, load(a.map), targets, responses, now)
@@ -491,9 +604,10 @@ def main():
         if path:
             with open(path, "rb") as f:
                 out[name] = {"file": os.path.basename(path), "sha256": bl.sha256(f.read()),
-                             "class": "stated",
-                             "note": "the organisation's own declaration; its date is proven only if it "
-                                     "was sealed and anchored before the frames it judges"}
+                             "class": "stated"}
+    if targets:
+        out["targets"].update({"proven_utc": str(targets["_proven_utc"]) if targets["_proven_utc"] else None,
+                               "proof": targets["_proof"]})
     print(render(out, a.job_dir))
     if a.json:
         with open(a.json, "w") as f:

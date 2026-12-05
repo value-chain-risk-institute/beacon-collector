@@ -93,9 +93,17 @@ def run(job, targets=None, responses=None, now=None, emap=EMAP):
     return ss.score_series(frames, emap, targets, responses, now or last + datetime.timedelta(days=1))
 
 
-PLAN = {"declared_utc": "2026-12-20T00:00:00Z", "expected_series": "acme-prod",
-        "metrics": {"classical_only_internal_servers": {"plan": [["2027-01-01", 40], ["2027-07-01", 0]]},
-                    "hosts_with_older_crypto_libraries": {"plan": [["2027-01-01", 10], ["2027-12-31", 0]]}}}
+RAW_PLAN = {"declared_utc": "2026-12-20T00:00:00Z", "expected_series": "acme-prod",
+            "metrics": {"classical_only_internal_servers": {"plan": [["2027-01-01", 40], ["2027-07-01", 0]]},
+                        "hosts_with_older_crypto_libraries": {"plan": [["2027-01-01", 10], ["2027-12-31", 0]]}}}
+
+
+def proven(t, at="2026-12-20T00:00:00+00:00"):
+    """What load_targets returns for a sealed plan whose RFC 3161 anchor verified."""
+    return dict(t, _proven_utc=ss.parse_t(at), _proof="test: anchor verified")
+
+
+PLAN = proven(RAW_PLAN)
 
 
 def main():
@@ -126,10 +134,56 @@ def main():
               and any("no plan" in w for w in m["why_not"]))
 
         # ---- plan declared after the frames: not judged against them
-        late = dict(PLAN, declared_utc="2027-06-01T00:00:00Z")
+        late = proven(RAW_PLAN, at="2027-06-01T00:00:00+00:00")
         s = run(job, late)["slots"][SLOT]
         m = s["metrics"]["classical_only_internal_servers"]
         check("late plan: zero frames judged", m["plan"]["judged_frames"] == 0 and not m["supports_level_4"])
+
+        # ---- decision 3: a plan counts only when sealed and anchored
+        job = make_series(os.path.join(tmp, "c2"), weekly(14, classical=lambda i: 40 - 3 * i))
+        raw = dict(RAW_PLAN, _proven_utc=None, _proof="plain JSON, not sealed")
+        m = run(job, raw)["slots"][SLOT]["metrics"]["classical_only_internal_servers"]
+        check("unsealed plan: judged and shown, but supports nothing",
+              m["plan"]["latest"]["on_plan"] and not m["supports_level_4"]
+              and any("not sealed and anchored" in w for w in m["why_not"]))
+        fake = dict(RAW_PLAN, declared_utc="2020-01-01T00:00:00Z")
+        m = run(job, proven(fake, at="2027-02-01T00:00:00+00:00"))["slots"][SLOT]["metrics"]["classical_only_internal_servers"]
+        check("plan claiming 2020 but anchored 2027-02-01: judged from the anchor, frames before it skipped",
+              m["plan"]["judged_frames"] == 10)
+
+        tf = os.path.join(tmp, "targets.json")
+        with open(tf, "w") as f:
+            json.dump(RAW_PLAN, f)
+        t = ss.load_targets(tf)
+        check("load_targets: plain JSON is unproven", t["_proven_utc"] is None)
+        import subprocess, sys
+        od = os.path.join(tmp, "sealed-targets")
+        r = subprocess.run([sys.executable, os.path.join(HERE, "streamscore.py"), "seal-targets", tf,
+                            "--out-dir", od, "--no-anchor"], capture_output=True, text=True)
+        tp = os.path.join(od, "package.json")
+        check("seal-targets writes a package that verifies", r.returncode == 0 and os.path.isfile(tp)
+              and "NONE" in r.stdout)
+        t = ss.load_targets(tp)
+        check("sealed but unanchored targets: content read, date unproven",
+              t["_proven_utc"] is None and t["metrics"] == RAW_PLAN["metrics"])
+        real = ss.targets_proven_time
+        ss.targets_proven_time = lambda path: (ss.parse_t("2026-12-20T00:00:00+00:00"), "test: anchor verified")
+        try:
+            t = ss.load_targets(tp)
+            s = run(job, t)["slots"][SLOT]
+            check("sealed and anchored targets: series supports level 4", s["supports_level_4"] is True)
+        finally:
+            ss.targets_proven_time = real
+        pk = ss.load(tp)
+        pk["items"][0]["observation"]["targets"]["metrics"]["classical_only_internal_servers"]["plan"][1][1] = 39
+        with open(tp, "w") as f:
+            json.dump(pk, f)
+        try:
+            ss.load_targets(tp)
+            refused = False
+        except SystemExit:
+            refused = True
+        check("edited targets package after sealing: refused", refused)
 
         # ---- behind plan
         job = make_series(os.path.join(tmp, "d"), weekly(14, classical=40))
@@ -243,7 +297,7 @@ def main():
                 out.append(((o, box), t))
             return make_series(os.path.join(tmp, name), out)
 
-        tgt = {"metrics": {"renewal_lead_days": {"spec_lower": 14}}}
+        tgt = proven({"metrics": {"renewal_lead_days": {"spec_lower": 14}}})
         m = run(lead_series("n", [31, 30]), tgt, emap=emap)["slots"][SLOT]["metrics"]["renewal_lead_days"]
         L = m["limits"]
         check("steady: limits from 20-frame baseline, in control, capable",
@@ -254,7 +308,7 @@ def main():
         m = run(lead_series("p", [33] * 8), tgt, emap=emap)["slots"][SLOT]["metrics"]["renewal_lead_days"]
         check("steady: 8 in a row above the centre is a shift signal even though it is better",
               any("8 in a row above" in s["kind"] for s in m["signals"]))
-        m = run(lead_series("q", [31, 30]), {"metrics": {"renewal_lead_days": {"spec_lower": 29}}},
+        m = run(lead_series("q", [31, 30]), proven({"metrics": {"renewal_lead_days": {"spec_lower": 29}}}),
                 emap=emap)["slots"][SLOT]["metrics"]["renewal_lead_days"]
         check("steady: stable but limits below the spec of 29: not capable",
               m.get("capable") is False and not m["supports_level_4"])

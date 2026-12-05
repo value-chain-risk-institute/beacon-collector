@@ -2,13 +2,13 @@
   "_schema": "vcri.beacon.scorer-evidence-map/v0",
   "_status": "DRAFT v0, 2026-09-12. These leveling rules are VCRI's methodology, not the collector's. They are written down here, versioned and public, so the free reference scorer is reproducible and arguable. Every number in here is a proposal until the VCRI change log ratifies it.",
   "_principles": [
-    "Evidence class is the ceiling. Observed evidence (collected from a system of record or a scanner) can reach level 4. Attested evidence (a third party's report) is capped at 2. Stated evidence (the subject's own claim) is capped at 1. Level 5 is never awarded by the free scorer: it requires examination.",
+    "Evidence class is the ceiling. A single snapshot of observed evidence (collected from a system of record or a scanner) can reach level 3. Level 4 (Quantitatively Managed) needs a sealed series that shows the subcriterion managed over time against the organisation's own sealed and anchored targets (streamscore.py; see series_caps). Attested evidence (a third party's report) is capped at 2. Stated evidence (the subject's own claim) is capped at 1. Level 5 is never awarded by the free scorer: it requires examination.",
     "When two items cover the same subcriterion, the higher evidence class wins even if its level is lower. An observed 50% MFA coverage beats a SOC 2 that attests MFA everywhere, and the disagreement is reported as a contradiction.",
     "A subcriterion with no evidence scores 0 in the comparable score (same arithmetic as the questionnaire) and is excluded from the covered score. Both numbers are always shown together with the coverage percentage.",
     "Slots the collector emits that have no home in the rubric are reported as gaps, never silently dropped or guessed."
   ],
   "class_caps": {
-    "observed": 4,
+    "observed": 3,
     "recorded": 3,
     "attested": 2,
     "stated": 1
@@ -306,7 +306,7 @@
   "stated_present_level": 1,
   "stated_present_note": "DRAFT 2026-10-16 (document ingester v0.2). A policy excerpt that a named reviewer confirmed against a framework clause, routed to a subcriterion by a crosswalk, is the subject's own declaration: stated class, cap 1. Unconfirmed proposals score nothing. Which clauses route to which subcriteria is the crosswalk's methodology decision (crosswalks/, DRAFT), not this map's.",
   "series_rules": {
-    "_status": "PROPOSAL 2026-12-04, not ratified. Read METHODOLOGY-series-scoring-PROPOSAL-v0.md. Applied by streamscore.py only; score.py ignores this block.",
+    "_status": "RATIFIED 2026-12-04 (Joshua): series scoring adopted. The numbers are provisional, \"fine for now, once we get real data, we'll tune it.\" Applied by streamscore.py; score.py reads its result through --stream.",
     "min_frames": 12,
     "min_frames_for_limits": 20,
     "scope_tolerance": 0.2,
@@ -317,7 +317,7 @@
     "level_5": "never from a series; examination only"
   },
   "series_metrics": {
-    "_note": "PROPOSAL 2026-12-04. Keyed by collector slot. type: hold_zero | migrate | steady. scope_path names the denominator; provenance (box, source_system, collector) is always part of scope.",
+    "_note": "2026-12-04, numbers provisional. Keyed by collector slot. type: hold_zero | migrate | steady. scope_path names the denominator; provenance (box, source_system, collector) is always part of scope.",
     "pqc:crypto-observed": [
       {
         "id": "legacy_tls_key_transport",
@@ -360,5 +360,24 @@
         "regression_tolerance": 0
       }
     ]
-  }
+  },
+  "series_caps": {
+    "observed": 4,
+    "_note": "Observed evidence reaches level 4 only when score.py is given a streamscore.py result (--stream) whose series supports level 4 on that slot AND whose latest frame is the package being scored. Change log 2026-12-04."
+  },
+  "snapshot_cap_explanation": "Capped at 3: one snapshot shows the state of a system, not that it is managed. Level 4 (Quantitatively Managed) needs a sealed series that shows it held or improved over time against the organisation's own sealed targets. Run scheduled mode, then streamscore.py, then score.py --stream.",
+  "_change_log": [
+    {
+      "date": "2026-12-04",
+      "decided_by": "Joshua Marpet",
+      "drafted_by": "Cairn Viktor",
+      "changes": [
+        "Observed snapshot cap lowered from 4 to 3, with the reason printed whenever it bites (snapshot_cap_explanation). CMM level 4 means the organisation manages to its own quantitative targets, which one snapshot cannot show.",
+        "Level 4 for observed evidence comes only from a supporting series (series_caps, streamscore.py, score.py --stream).",
+        "Series rule numbers (series_rules) adopted as provisional; to be tuned on real data.",
+        "The organisation's targets count only when sealed and anchored (streamscore.py seal-targets); a plan is judged from its proven anchor time, not the date written in it."
+      ],
+      "effect": "Existing packages that scored 4 on observed evidence now score 3 unless a supporting series is supplied. Read METHODOLOGY-series-scoring-v0.md."
+    }
+  ]
 }
