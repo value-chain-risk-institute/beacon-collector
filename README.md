@@ -131,8 +131,13 @@ Minimised like `aiusage.py`: client addresses and external destinations are neve
 Internal servers (RFC 1918, carrier-grade NAT, IPv6 ULA) that negotiated only classical
 key exchange are listed, up to 25, because they are the organization's own systems to fix.
 Raw inputs are referenced by SHA-256 and kept by the organization, not the package.
-It never rates. The reference scorer reports `pqc:crypto-observed` as evidence with no
-home in the rubric yet.
+It never rates. The reference scorer (2026-12-04) reads it in two places:
+technology-v1 3a, in-transit protection (TLS in use and nothing deprecated: TLS 1.1 or
+older, or RSA key transport; tops out at 3 because TLS logs cannot see cleartext), and
+data-v1 4d, crypto inventory and agility (one lens 2, two or more with certificates or a
+CBOM 3, a CBOM plus three lenses 4 with a supporting series; held at 2 while any
+deprecated algorithm is in use, including MD5, SHA-1, DES, RC4, ECB or RSA under 2048
+found in a CBOM). Level 5 needs examination.
 
 ## Anchoring (what "sealed and anchored" means, as of 2026-09-12)
 

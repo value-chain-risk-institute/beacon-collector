@@ -279,6 +279,76 @@
         "else": 1
       },
       "_note": "PROVISIONAL cut points 2026-09-30 (lower click rate is better). Recorded evidence caps at 3."
+    },
+    "pqc:crypto-observed": {
+      "homes": [
+        {
+          "rubric": "technology-v1",
+          "key": "3a",
+          "rule": {
+            "type": "steps",
+            "steps": [
+              {
+                "path": "pqc_readiness.tls_key_exchange.sessions",
+                "gt": 0,
+                "level": 2
+              },
+              {
+                "path": "pqc_readiness.tls_key_exchange.deprecated_sessions",
+                "equals": 0,
+                "requires": {
+                  "path": "pqc_readiness.tls_key_exchange.sessions",
+                  "gt": 0
+                },
+                "level": 3
+              }
+            ],
+            "note": "Observed TLS shows the QUALITY of the encryption in use (no TLS 1.1 or older, no RSA key transport), not COVERAGE: TLS logs cannot see cleartext traffic. So this home tops out at 3 even with a series. Level 4 ('periodic scanning that confirms coverage across the estate') needs cleartext-coverage evidence (for example Zeek conn.log by service), which pqc.py does not read."
+          }
+        },
+        {
+          "rubric": "data-v1",
+          "key": "4d",
+          "rule": {
+            "type": "steps",
+            "steps": [
+              {
+                "path": "pqc_readiness.inventory.lens_count",
+                "gt": 0,
+                "level": 2
+              },
+              {
+                "path": "pqc_readiness.inventory.lens_count",
+                "gt": 1,
+                "requires": {
+                  "path": "pqc_readiness.inventory.certificates_or_cbom",
+                  "gt": 0
+                },
+                "level": 3
+              },
+              {
+                "path": "pqc_readiness.inventory.cbom_present",
+                "equals": true,
+                "requires": {
+                  "path": "pqc_readiness.inventory.lens_count",
+                  "gt": 2
+                },
+                "level": 4
+              }
+            ],
+            "ceilings": [
+              {
+                "path": "pqc_readiness.inventory.deprecated_in_use",
+                "gt": 0,
+                "max_level": 2,
+                "why": "deprecated cryptography still in use; level 3 requires deprecated-algorithm migrations tracked to completion"
+              }
+            ],
+            "note": "One lens of crypto inventory = 2 (partial inventory). Two or more lenses including certificates or a CBOM = 3 (inventory maintained), unless deprecated crypto is still in use (ceiling 2). CBOM plus three or more lenses = raw 4, which a snapshot caps at 3; a series lifts it only when the organisation's sealed, anchored migration plan is being met (the agility plan in anchor 4). Automated certificate lifecycle (also anchor 4) is not observed yet. Level 5 (PQC roadmap from the CBOM plus an attested rotation exercise) is examination only."
+          }
+        }
+      ],
+      "_added": "2026-12-04 (Joshua: 'work the rubric over'). Third-party lens is never covered by pqc.py; the observation says so."
     }
   },
   "attested_present_level": 2,
@@ -317,12 +387,12 @@
     "level_5": "never from a series; examination only"
   },
   "series_metrics": {
-    "_note": "2026-12-04, numbers provisional. Keyed by collector slot. type: hold_zero | migrate | steady. scope_path names the denominator; provenance (box, source_system, collector) is always part of scope.",
+    "_note": "2026-12-04, numbers provisional. Keyed by collector slot. type: hold_zero | migrate | steady. scope_path names the denominator; provenance (box, source_system, collector) is always part of scope. count:true counts a list. absent_is_zero_when: a missing value is 0 when this path is truthy (scanners omit a severity with no findings). Slots with no series metric (presence-type evidence such as SBOM present, attestations) cannot reach 4: a series of 'present' shows nothing being managed.",
     "pqc:crypto-observed": [
       {
-        "id": "legacy_tls_key_transport",
+        "id": "deprecated_tls_sessions",
         "type": "hold_zero",
-        "path": "pqc_readiness.tls_key_exchange.by_class.classical_rsa_no_fs",
+        "path": "pqc_readiness.tls_key_exchange.deprecated_sessions",
         "window_path": "pqc_readiness.tls_key_exchange.window",
         "max_interval_days": 8
       },
@@ -341,6 +411,13 @@
         "max_interval_days": 8
       },
       {
+        "id": "deprecated_algorithms_in_cbom",
+        "type": "hold_zero",
+        "path": "pqc_readiness.inventory.cbom_deprecated",
+        "max_interval_days": 31,
+        "note": "CBOM scans are point-in-time and code changes slowly; monthly is the proposed cadence"
+      },
+      {
         "id": "classical_only_internal_servers",
         "type": "migrate",
         "direction": "down",
@@ -356,6 +433,64 @@
         "direction": "down",
         "path": "pqc_readiness.host_libraries.hosts_with_older_libraries",
         "scope_path": "pqc_readiness.host_libraries.hosts_seen",
+        "max_interval_days": 8,
+        "regression_tolerance": 0
+      }
+    ],
+    "people-v1:mfa": [
+      {
+        "id": "accounts_without_mfa",
+        "type": "migrate",
+        "direction": "down",
+        "count": true,
+        "path": "mfa.accounts_without_mfa",
+        "scope_path": "mfa.active_accounts",
+        "max_interval_days": 8,
+        "regression_tolerance": 0
+      }
+    ],
+    "people-v1:jml": [
+      {
+        "id": "disabled_accounts_still_present",
+        "type": "hold_zero",
+        "path": "jml.disabled_or_suspended_still_present",
+        "scope_path": "jml.total_records",
+        "max_interval_days": 8
+      }
+    ],
+    "people-v1:least-privilege": [
+      {
+        "id": "privileged_fraction",
+        "type": "steady",
+        "path": "least-privilege.privileged_fraction",
+        "max_interval_days": 8
+      }
+    ],
+    "technology-v1:4.4a": [
+      {
+        "id": "critical_vulnerabilities_open",
+        "type": "hold_zero",
+        "path": "vulnerability_findings.by_severity.CRITICAL",
+        "absent_is_zero_when": "vulnerability_findings.present",
+        "max_interval_days": 8
+      },
+      {
+        "id": "high_vulnerabilities_open",
+        "type": "migrate",
+        "direction": "down",
+        "path": "vulnerability_findings.by_severity.HIGH",
+        "absent_is_zero_when": "vulnerability_findings.present",
+        "max_interval_days": 8,
+        "regression_tolerance": 0
+      }
+    ],
+    "technology-v1:1.1b": [
+      {
+        "id": "failed_config_checks",
+        "type": "migrate",
+        "direction": "down",
+        "path": "checks_evaluated.failed",
+        "scope_path": "checks_evaluated.config_targets",
         "max_interval_days": 8,
         "regression_tolerance": 0
       }
@@ -378,6 +513,22 @@
         "The organisation's targets count only when sealed and anchored (streamscore.py seal-targets); a plan is judged from its proven anchor time, not the date written in it."
       ],
       "effect": "Existing packages that scored 4 on observed evidence now score 3 unless a supporting series is supplied. Read METHODOLOGY-series-scoring-v0.md."
+    },
+    {
+      "date": "2026-12-04",
+      "decided_by": "Joshua Marpet ('work the rubric over')",
+      "drafted_by": "Cairn Viktor",
+      "changes": [
+        "pqc:crypto-observed gets two rubric homes: technology-v1 3a (TLS quality, max 3 because TLS logs cannot see cleartext) and data-v1 4d (crypto inventory and agility, with a ceiling of 2 while deprecated crypto is in use).",
+        "Rules may carry ceilings; a slot may have several homes.",
+        "Series metrics added so level 4 is reachable again where a series can honestly show management: MFA gaps (migrate), disabled accounts still present (hold at zero), privileged share (steady, inside the organisation's own limit), critical vulnerabilities (hold at zero), high vulnerabilities and failed configuration checks (migrate).",
+        "pqc deprecated TLS metric widened from RSA key transport to RSA key transport or TLS 1.1 and older.",
+        "pqc counts deprecated algorithms in a CBOM (MD5, SHA-1, DES/3DES, RC2/RC4, ECB, RSA under 2048, or flagged ':risk' by the CBOM's tool) toward the crypto-agility ceiling, and as a monthly hold-at-zero series metric. Caught on the sample CBOM, which reached raw 4 on crypto-agility while containing MD5, ECB and RSA-1024."
+      ],
+      "open": [
+        "Recorded evidence (training completion, phishing simulation) stays capped at 3 with no series lift; whether a sealed series of records should reach 4 is open.",
+        "SBOM presence (technology-v1 1a) and attested slots have no series metric and cannot reach 4."
+      ]
     }
   ]
 }

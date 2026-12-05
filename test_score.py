@@ -206,6 +206,44 @@ def main():
     r = subprocess.run([sys.executable, os.path.join(HERE, "score.py"), path], capture_output=True, text=True)
     check("tampered package refused (exit 2, REFUSED)", r.returncode == 2 and "REFUSED" in r.stdout)
 
+    print("post-quantum evidence: two rubric homes (2026-12-04)")
+
+    def pqc_obs(deprecated=0, lenses=1, certs=False, cbom=False, dep_in_use=None):
+        return {"pqc_readiness": {"present": True,
+                "tls_key_exchange": {"sessions": 500, "deprecated_sessions": deprecated},
+                "inventory": {"lens_count": lenses, "certificates_inventoried": certs, "cbom_present": cbom,
+                              "certificates_or_cbom": int(certs or cbom),
+                              "deprecated_in_use": deprecated if dep_in_use is None else dep_in_use}}}
+
+    def pqc_levels(o, streams=None):
+        p = build([item("pqc:crypto-observed", "observed_export", o)])
+        if streams == "support":
+            streams = [{"latest_package_hash": p["seal"]["package_hash"], "frames_verified": 14,
+                        "slots": {"pqc:crypto-observed": {"supports_level_4": True}}}]
+        out = sc.score_package(p, rubrics, emap, streams=streams)
+        get = lambda rid, n, k: [s for d in out["rubrics"][rid]["dimensions"] if d["n"] == n
+                                 for s in d["subcriteria"] if s["key"] == k][0]
+        return get("technology-v1", 3, "3a"), get("data-v1", 4, "4d"), out
+    t3a, d4d, out = pqc_levels(pqc_obs())
+    check("pqc is no longer a gap", not any(g["slot"] == "pqc:crypto-observed" for g in out["gaps"]))
+    check("TLS only, nothing deprecated: in-transit 3, crypto-agility 2 (one lens)",
+          t3a["level"] == 3 and d4d["level"] == 2)
+    t3a, d4d, _ = pqc_levels(pqc_obs(deprecated=12))
+    check("TLS 1.0 or RSA key transport seen: in-transit 2", t3a["level"] == 2)
+    t3a, d4d, _ = pqc_levels(pqc_obs(lenses=3, certs=True, cbom=True), streams="support")
+    check("in-transit stays at 3 even with a supporting series (TLS logs cannot see cleartext)", t3a["level"] == 3)
+    t3a, d4d, _ = pqc_levels(pqc_obs(lenses=2, certs=True))
+    check("two lenses with certificates, nothing deprecated: crypto-agility 3", d4d["level"] == 3)
+    t3a, d4d, _ = pqc_levels(pqc_obs(lenses=3, certs=True, cbom=True))
+    check("CBOM and three lenses, one snapshot: raw 4 capped at 3 with the reason",
+          d4d["level"] == 3 and d4d["evidence"]["raw_level"] == 4 and "one snapshot" in d4d["evidence"]["why"])
+    t3a, d4d, _ = pqc_levels(pqc_obs(lenses=3, certs=True, cbom=True), streams="support")
+    check("same evidence with a supporting series: crypto-agility 4", d4d["level"] == 4)
+    t3a, d4d, _ = pqc_levels(pqc_obs(lenses=3, certs=True, cbom=True, dep_in_use=3), streams="support")
+    check("deprecated crypto still in use holds crypto-agility at 2, series or not",
+          d4d["level"] == 2 and "held at 2" in d4d["evidence"]["why"])
+    check("level 5 never awarded for pqc", all(x["level"] != 5 for x in (t3a, d4d)))
+
     print("\n%d checks failed" % len(fails))
     sys.exit(1 if fails else 0)
 

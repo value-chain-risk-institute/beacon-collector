@@ -70,6 +70,15 @@ PQ_GROUPS = {
     # pre-standard Kyber draft used by browsers in 2024; obsolete, still better than none
     "x25519kyber768draft00": ("X25519Kyber768Draft00", "pq_draft"),
 }
+# Protocol versions deprecated by RFC 8996 (TLS 1.0, 1.1) and earlier SSL. Zeek writes
+# "TLSv10"; other tools write "TLS 1.0" or "1.0". Compared after stripping to alnum.
+LEGACY_VERSIONS = {"sslv2", "sslv3", "tlsv10", "tlsv11", "tls10", "tls11", "10", "11"}
+
+
+def _legacy_version(v):
+    return bool(v) and re.sub(r"[^a-z0-9]", "", str(v).lower()) in LEGACY_VERSIONS
+
+
 PQ_CODEPOINTS = {"4588": "x25519mlkem768", "4587": "secp256r1mlkem768",
                  "4589": "secp384r1mlkem1024", "512": "mlkem512", "513": "mlkem768",
                  "514": "mlkem1024", "25497": "x25519kyber768draft00"}
@@ -131,6 +140,7 @@ def observe_tls(inputs):
     internal = {}
     totals = {"records_parsed": 0, "lines_unparseable": 0, "not_established": 0}
     window = [None, None]
+    deprecated = legacy_ver = 0
     for text, fmt in inputs:
         for r in rows(text, fmt):
             if r is None:
@@ -147,6 +157,10 @@ def observe_tls(inputs):
             version = _first(r, VERSION_FIELDS)
             cls, gname = classify_kex(version, _first(r, CIPHER_FIELDS), _first(r, GROUP_FIELDS))
             by_class[cls] += 1
+            lv = _legacy_version(version)
+            legacy_ver += 1 if lv else 0
+            if lv or cls == "classical_rsa_no_fs":
+                deprecated += 1
             if gname:
                 by_group[gname] = by_group.get(gname, 0) + 1
             if version:
@@ -175,6 +189,10 @@ def observe_tls(inputs):
         "classical_fraction_of_known": round((known - pq) / known, 3) if known else None,
         "by_group": dict(sorted(by_group.items(), key=lambda kv: -kv[1])),
         "by_version": dict(sorted(by_version.items(), key=lambda kv: -kv[1])),
+        "legacy_version_sessions": legacy_ver,
+        "deprecated_sessions": deprecated,
+        "deprecated_note": "sessions on TLS 1.1 or older (RFC 8996) or with RSA key transport (no "
+                           "forward secrecy); either one counts once",
         "internal_servers_seen": len(internal),
         "internal_servers_classical_only": len(classical_only),
         "internal_servers_classical_only_top": classical_only[:LIST_CAP],
@@ -351,6 +369,27 @@ def observe_libraries(texts):
 
 
 # --- lens 2b: a CycloneDX CBOM from another tool ---------------------------------
+DEPRECATED_TOKENS = {"des", "3des", "tdea", "tripledes", "rc2", "rc4", "ecb", "md4", "md5"}
+
+
+def _deprecated_algorithm(comp):
+    """Broken or deprecated TODAY (not merely quantum-vulnerable): MD4/MD5, SHA-1,
+    DES/3DES, RC2/RC4, ECB mode, RSA under 2048 bits. Also any algorithm the CBOM's
+    own tool flagged with a '...:risk' property (Crypto-BOM writes cbom-tool:risk)."""
+    name = str(comp.get("name") or "")
+    low = name.lower()
+    flat = re.sub(r"[^a-z0-9]", "", low)
+    tokens = set(t for t in re.split(r"[^a-z0-9]+", low) if t)
+    if tokens & DEPRECATED_TOKENS or "md5" in flat or "md4" in flat or re.search(r"sha1(?!\d)", flat) \
+            or "rc4" in flat or "tripledes" in flat:
+        return True
+    m = re.search(r"rsa\D{0,3}(\d{3,4})\b", low)
+    if m and int(m.group(1)) < 2048:
+        return True
+    return any(str(p.get("name", "")).endswith(":risk") for p in comp.get("properties", []) or []
+               if isinstance(p, dict))
+
+
 def observe_cbom(text, name):
     try:
         bom = json.loads(text)
@@ -365,11 +404,13 @@ def observe_cbom(text, name):
     for t in tools or []:
         if isinstance(t, dict) and t.get("name"):
             tool_names.append(t["name"])
-    vuln, pq, unset, vuln_names = 0, 0, 0, []
+    vuln, pq, unset, vuln_names, dep_names = 0, 0, 0, [], []
     for c in bom.get("components", []) or []:
         cp = c.get("cryptoProperties") or {}
         if cp.get("assetType") != "algorithm":
             continue
+        if _deprecated_algorithm(c):
+            dep_names.append(c.get("name"))
         lvl = (cp.get("algorithmProperties") or {}).get("nistQuantumSecurityLevel")
         if lvl is None:
             unset += 1
@@ -381,7 +422,9 @@ def observe_cbom(text, name):
     return {"file": name, "spec_version": bom.get("specVersion"), "tools": tool_names,
             "algorithms": vuln + pq + unset, "quantum_vulnerable": vuln,
             "post_quantum": pq, "level_not_set": unset,
-            "quantum_vulnerable_names": sorted(set(n for n in vuln_names if n))[:50]}
+            "quantum_vulnerable_names": sorted(set(n for n in vuln_names if n))[:50],
+            "deprecated": len(dep_names),
+            "deprecated_names": sorted(set(n for n in dep_names if n))[:50]}
 
 
 LIMITS = [
@@ -430,8 +473,22 @@ def observe(args):
         lenses.append("possible_in_code")
     if not lenses:
         sys.exit("give at least one of --tls-log, --x509-log, --wazuh-packages, --cbom")
+    deprecated_in_use = sum(v for v in (
+        obs.get("tls_key_exchange", {}).get("deprecated_sessions"),
+        obs.get("certificates", {}).get("rsa_under_2048"),
+        obs.get("certificates", {}).get("signed_with_md5_or_sha1"),
+        sum(c.get("deprecated", 0) for c in obs.get("cboms", []))) if isinstance(v, int))
+    inventory = dict(
+        lens_count=len(lenses),
+        certificates_inventoried="certificates" in obs,
+        cbom_present=any("error" not in c for c in obs.get("cboms", [])),
+        certificates_or_cbom=int("certificates" in obs or any("error" not in c for c in obs.get("cboms", []))),
+        deprecated_in_use=deprecated_in_use,
+        cbom_deprecated=sum(c.get("deprecated", 0) for c in obs.get("cboms", [])) if "cboms" in obs else None,
+        note="inputs for the rubric rules (data-v1 4d, technology-v1 3a); deprecated_in_use counts "
+             "only what the supplied lenses can see")
     return {"pqc_readiness": dict(
-        present=True, lenses_covered=lenses, lens_not_covered="third parties (what you cannot see)",
+        present=True, lenses_covered=lenses, inventory=inventory, lens_not_covered="third parties (what you cannot see)",
         inputs={k: v for k, v in inputs.items() if v}, limits=LIMITS,
         note="observed from the org's own logs, inventory and CBOMs; org-level counts; "
              "client addresses and external destinations are never stored; NO score",

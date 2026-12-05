@@ -63,4 +63,17 @@ A regression event stands on its own line in the output with its frame, its valu
 
 ## What the cap change does today
 
-Every package that scored 4 on observed evidence now scores 3 unless a supporting series comes with it. Only the post-quantum slot (`pqc:crypto-observed`) has series metrics so far, and that slot is not yet wired to a rubric subcriterion, so in practice no subcriterion can reach 4 until both happen: series metrics for the slots that matter (MFA coverage, vulnerability findings, configuration checks) and the pqc rubric mapping. That is the honest state, not a bug: until a collector shows a metric managed over time, the free scorer can't say it is.
+Every package that scored 4 on observed evidence now scores 3 unless a supporting series comes with it. On 4 December the rubric was worked over so level 4 is reachable again wherever a series can honestly show management:
+
+- MFA (people-v1 2a): accounts without MFA, migrate against the organisation's plan, scope = active accounts.
+- Joiners, movers, leavers (people-v1 2b): disabled accounts still present, hold at zero.
+- Least privilege (people-v1 4a): privileged share, steady, inside the organisation's own upper limit.
+- Vulnerabilities (technology-v1 4a): critical open, hold at zero (each new critical needs its own response record); high open, migrate.
+- Configuration checks (technology-v1 1b): failed checks, migrate, scope = configuration targets.
+- Post-quantum (technology-v1 3a and data-v1 4d): deprecated TLS sessions and deprecated algorithms in a CBOM, hold at zero; classical-only internal servers and hosts on old crypto libraries, migrate.
+
+Where a series can't lift a score, and why:
+
+- In-transit protection from TLS logs tops out at 3. TLS logs show the quality of the encryption in use, not coverage: they can't see cleartext traffic.
+- SBOM presence (technology-v1 1a) and every attested slot have no series metric. A series of "present" shows nothing being managed.
+- Recorded evidence (training completion, phishing simulation) stays capped at 3. Whether a sealed series of records should reach 4 is open.
