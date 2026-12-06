@@ -209,6 +209,18 @@ KEYTYPE_FIELDS = ("certificate.key_type", "certificate.key_alg", "x509.public_ke
                   "key_type", "key_alg")
 KEYLEN_FIELDS = ("certificate.key_length", "x509.public_key_size", "key_length")
 SIGALG_FIELDS = ("certificate.sig_alg", "x509.signature_algorithm", "sig_alg")
+CURVE_FIELDS = ("certificate.curve", "x509.public_key_curve", "curve")
+CA_FIELDS = ("basic_constraints.ca", "x509.basic_constraints.ca")
+SUBJECT_FIELDS = ("certificate.subject", "x509.subject.distinguished_name", "subject")
+P256_NAMES = ("prime256v1", "secp256r1", "p-256", "p256", "nist p-256")
+CHROME_P256_CA_CUTOFF = "2027-03-15"
+
+
+def _is_p256(fam, bits, curve):
+    c = (curve or "").strip().lower()
+    if c and c != "-":
+        return c in P256_NAMES
+    return fam == "EC" and bits == 256      # no curve recorded: 256-bit EC is P-256 in practice
 
 
 def _key_family(t):
@@ -246,9 +258,16 @@ def observe_certs(inputs):
                 bits = int(float(_first(r, KEYLEN_FIELDS) or 0)) or None
             except ValueError:
                 bits = None
-            seen[fp] = (fam, bits, (_first(r, SIGALG_FIELDS) or "").lower())
+            seen[fp] = (fam, bits, (_first(r, SIGALG_FIELDS) or "").lower(),
+                        _truthy(_first(r, CA_FIELDS)), _first(r, CURVE_FIELDS),
+                        _first(r, SUBJECT_FIELDS))
     by_key, weak_rsa, weak_sig, qv = {}, 0, 0, 0
-    for fam, bits, sig in seen.values():
+    ca_seen, p256_ca = 0, []
+    for fam, bits, sig, is_ca, curve, subject in seen.values():
+        if is_ca is not None:
+            ca_seen += 1
+        if is_ca and _is_p256(fam, bits, curve):
+            p256_ca.append(subject or "(subject not logged)")
         k = "%s-%s" % (fam, bits) if bits else fam
         by_key[k] = by_key.get(k, 0) + 1
         if fam == "RSA" and bits and bits < 2048:
@@ -263,6 +282,16 @@ def observe_certs(inputs):
         "quantum_vulnerable": qv,
         "rsa_under_2048": weak_rsa,
         "signed_with_md5_or_sha1": weak_sig,
+        "ca_flag_logged": ca_seen,
+        "ca_ecdsa_p256": len(p256_ca),
+        "ca_ecdsa_p256_subjects": sorted(set(p256_ca))[:25],
+        "ca_ecdsa_p256_note": ("Chrome intends to stop trusting CA keys using ECDSA P-256 as of %s; "
+                               "a site whose certificate chains to one of these CAs needs a new "
+                               "certificate from a different CA before then. Counted only where the "
+                               "log records basic_constraints.ca (Zeek x509.log does); %s"
+                               % (CHROME_P256_CA_CUTOFF,
+                                  "no CA flag was logged, so this check could not run"
+                                  if not ca_seen else "CA certificates were seen")),
         "lines_unparseable": unparseable,
         "meaning": "certificate keys must be replaced before a quantum computer can forge "
                    "signatures; less urgent than key exchange, since a forgery needs the "

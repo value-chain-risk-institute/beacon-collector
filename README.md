@@ -117,7 +117,10 @@ Use any combination of inputs:
   now, decrypt later". Older Zeek writes the hybrid groups as `unknown-4588` and similar;
   those are mapped.
 - `--x509-log`: Zeek `x509.log`. It gives certificate key types and sizes, quantum-vulnerable
-  keys, RSA under 2048 bits, and MD5 or SHA-1 signatures.
+  keys, RSA under 2048 bits, and MD5 or SHA-1 signatures. It also lists CA certificates with
+  ECDSA P-256 keys: Chrome intends to stop trusting P-256 CA keys as of 15 March 2027, so a site
+  chaining to one needs a new certificate before then. This needs the `basic_constraints.ca`
+  column, which Zeek logs; without it the record says the check could not run.
 - `--wazuh-packages`: the Wazuh syscollector package inventory, as an API response, an
   indexer search response, or JSON lines. Per host, it reports whether OpenSSL is 3.5 or
   later (X25519MLKEM768 by default) and whether OpenSSH is 9.0 or later (hybrid
