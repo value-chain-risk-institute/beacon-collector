@@ -148,6 +148,25 @@ class Certs(unittest.TestCase):
         self.assertEqual(c["quantum_vulnerable"], 3)          # ML-DSA is not
         self.assertEqual(c["rsa_under_2048"], 1)
         self.assertEqual(c["signed_with_md5_or_sha1"], 1)
+        self.assertEqual(c["ca_flag_logged"], 0)
+        self.assertEqual(c["ca_ecdsa_p256"], 0)              # no CA flag logged: not guessed
+        self.assertIn("could not run", c["ca_ecdsa_p256_note"])
+
+    def test_p256_ca(self):
+        log = "\n".join([
+            "#separator \\x09", "#path\tx509",
+            "#fields\tts\tfingerprint\tcertificate.subject\tcertificate.key_type\tcertificate.key_length"
+            "\tcertificate.curve\tcertificate.sig_alg\tbasic_constraints.ca",
+            "1.1\tA1\tCN=Example P256 CA\tecdsa\t256\tprime256v1\tecdsa-with-SHA256\tT",
+            "1.2\tA2\tCN=Example P384 CA\tecdsa\t384\tsecp384r1\tecdsa-with-SHA384\tT",
+            "1.3\tA3\tCN=www.example.org\tecdsa\t256\tprime256v1\tecdsa-with-SHA256\tF",
+            "1.4\tA4\tCN=Example RSA CA\trsa\t4096\t-\tsha256WithRSAEncryption\tT",
+        ]) + "\n"
+        c = pqc.observe_certs([(log, "auto")])
+        self.assertEqual(c["ca_flag_logged"], 4)
+        self.assertEqual(c["ca_ecdsa_p256"], 1)              # a P-256 leaf is fine; only the CA counts
+        self.assertEqual(c["ca_ecdsa_p256_subjects"], ["CN=Example P256 CA"])
+        self.assertIn("2027-03-15", c["ca_ecdsa_p256_note"])
 
 
 class Libraries(unittest.TestCase):
