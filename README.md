@@ -241,7 +241,7 @@ does not need:
 
 ## Files
 
-`collector.py` scanner mode (Trivy) · `docs.py` document mode (SOC 2 / pen-test ingest) ·
+`collector.py` scanner mode (Trivy) · `docs.py` document mode (SOC 2 / pen-test ingest; .pdf, .docx, .txt, .md) ·
 `exportmode.py` export mode (IdP) · `enroll.py` Ed25519 identity + signing · `merge.py`
 multi-box aggregation · `beaconlib.py` shared seal/sign/verify · `report.py` local report ·
 `securityonion.py` Security Onion / Wazuh adapter (WIP) · `pqc.py` post-quantum readiness from Zeek TLS and x509 logs, Wazuh package inventory and CBOMs · `send.py` optional encryption of a package to a recipient the org chooses (WIP) · `anchors.py` + `anchor.py` timestamp/OTS/Rekor anchoring and offline verify · `scheduled.py` scheduled mode (series, chain, upgrade) · `score.py` free reference scorer (+ `scorer-evidence-map-v0.json`, `rubrics/`) · `streamscore.py` series scoring for scheduled evidence. Adapters (2026-09-30, `ADAPTER-ROADMAP.md`): `sbommode.py` SBOM · `scorecardmode.py` OpenSSF Scorecard · `outsidein.py` SPF/DMARC/TLS for your own domain · `exportcsv.py` Entra, Google Workspace, KnowBe4-style, AWS IAM CSV exports · `oscalmode.py` OSCAL JSON · `adapterkit.py` shared plumbing.

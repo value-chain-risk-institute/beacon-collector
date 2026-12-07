@@ -21,7 +21,7 @@ Honest epistemics (invariant discipline):
     is an optional future enrichment, and would be labeled as parse, never as
     attestation.
 
-  docs.py collect --doc REPORT.txt --doc-type soc2|pentest --subject NAME \
+  docs.py collect --doc REPORT.pdf|.docx|.txt|.md --doc-type soc2|pentest --subject NAME \
        [--sign --home ~/.beacon] [--out-dir out-docs]
   docs.py verify PACKAGE.json [--registry DIR] [--blobs DIR]
 
@@ -85,7 +85,21 @@ def collect(args):
     with open(args.doc, "rb") as f:
         raw = f.read()
     doc_hash = bl.sha256(raw)
-    text = raw.decode("utf-8", errors="replace")
+    # Audit reports arrive as PDF or Word. Decoding those bytes as UTF-8 (as this
+    # mode did until 2026-12-04) yields noise, and the crosswalk matches nothing.
+    # Text is extracted with the document ingester's extractor; the blob sealed
+    # below is still the original file, byte for byte.
+    ext = os.path.splitext(args.doc)[1].lower()
+    extraction = "utf-8 text"
+    if ext in (".pdf", ".docx", ".md"):
+        import ingestlib
+        try:
+            d = ingestlib.extract_document(args.doc)
+        except ingestlib.DocumentError as e:
+            sys.exit(str(e))
+        text, extraction = d["text"], d["extraction"]["method"]
+    else:
+        text = raw.decode("utf-8", errors="replace")
     now = bl.utcnow()
 
     os.makedirs(args.out_dir, exist_ok=True)
@@ -116,7 +130,8 @@ def collect(args):
             "mode": "document",
             "source": {"tool": doc_type + "-report", "kind": "audit_artifact",
                        "raw_sha256": doc_hash,
-                       "document_name": os.path.basename(args.doc)},
+                       "document_name": os.path.basename(args.doc),
+                       "text_extraction": extraction},
             "observation": observation,
             "epistemic": "third_party_attestation",
             "verified_by_collector": False,
